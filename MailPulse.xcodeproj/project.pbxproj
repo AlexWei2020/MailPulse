@@ -1,0 +1,664 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		7F7C5DE9FC80563296783664 /* CalendarService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 159445B755D9067DEF7DB2FD /* CalendarService.swift */; };
+		7D1FA727B63A2E55E5AC02B7 /* DigestPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54F2252A00E8CA70081AF295 /* DigestPipeline.swift */; };
+		48069A8961EEF5F2386B6378 /* DigestSummarizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4DFE1CC6C34568519914546 /* DigestSummarizer.swift */; };
+		461A1BB7CABA7E04135EEB6B /* OpenAIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B3C8A75F5D8A5AA011019EA /* OpenAIClient.swift */; };
+		BD4F30D862E021D295CF5304 /* ScheduleExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D583A648C5D71DFC12C2E1D /* ScheduleExtractor.swift */; };
+		C0E51013975DF51119A6ED71 /* MailEnums.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB7ABC47A803224CFE880F8A /* MailEnums.swift */; };
+		4027F6BA2871E69BA305F335 /* MailModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B1690A0DE6C20F3F1D5BBE6 /* MailModels.swift */; };
+		03208D63991872A7473DD8B0 /* SettingsModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B54143E91E1526C6615767D /* SettingsModels.swift */; };
+		9B2B10014A8A574F5AD95899 /* WidgetModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19DC013386F1450483A8305F /* WidgetModels.swift */; };
+		F1E14D7AED70DC38146A856E /* AppleMailProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB4FF710CBDEDAC283D25B06 /* AppleMailProvider.swift */; };
+		A7D5F68772CE9C0812102646 /* IMAPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6C9CD61B3222BFB7C1AFFE8 /* IMAPClient.swift */; };
+		E2B53400DD1A62EC7EFE74CF /* IMAPMailProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2AD1660C57E4169BF8C1981 /* IMAPMailProvider.swift */; };
+		0AF865590FA50855E7FD479C /* MIMEDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07CB624A3405F58D735BCF3E /* MIMEDecoder.swift */; };
+		5E699E954C0D25969BCC9350 /* MailProviderPresets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 697A6789767C8AED4C924A96 /* MailProviderPresets.swift */; };
+		7AF8F0A2D0889B89972AF892 /* MailProviderProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50319ACC8F6D8BCC76F42BB1 /* MailProviderProtocol.swift */; };
+		97FBC9FCB005E1C629060D75 /* NetworkSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 180E7D0674AAB61884AEB698 /* NetworkSession.swift */; };
+		774A2148A5F47DD4B5D34A04 /* SMTPClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4398A984DDB60CF225EAEE9 /* SMTPClient.swift */; };
+		8091FEA8709E30746CF988B3 /* DigestStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEA17CD2931D07DCD0E48253 /* DigestStore.swift */; };
+		CF949A88B50D084F160F03F2 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D983BA8CB9D129CED0C1A5 /* KeychainStore.swift */; };
+		9B62C22FEB5AF921A2A6660D /* SharedConstants.swift in Sources */ = {isa = PBXBuildFile; fileRef = D15A5566B81310528EC65D30 /* SharedConstants.swift */; };
+		65D9FD368F317C275B8607C1 /* SharedSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00A005C5CA88ECFF69B81118 /* SharedSnapshotStore.swift */; };
+		3116AA6F7AE9ADFDE0B6C716 /* MailPulseWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFCF8E23E8F094A0E350A466 /* MailPulseWidget.swift */; };
+		68A96A7B36E1F8B9B1FB5CFA /* MailPulseWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = E081008C5F7FC50A15B92E46 /* MailPulseWidgetBundle.swift */; };
+		4257C99FD027161A1838A469 /* AppViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40970B9A925C7DF5FDC10D7E /* AppViewModel.swift */; };
+		BD76DDD6BBD84F318E83CB46 /* EmailListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91392365215EFF23E039B403 /* EmailListView.swift */; };
+		938AC1864DCE45ED3B28604F /* MailPulseApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4220D223CEC7EC781501D5BC /* MailPulseApp.swift */; };
+		565158C676CA28C7A1708CF2 /* MainContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FA28C4AA183BF59BC96F97D /* MainContentView.swift */; };
+		A54DC5C5DFC58AEB026DC775 /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DBA2C7998CF16E08274EE32 /* MenuBarView.swift */; };
+		0FAC2317938F52308BDDE573 /* ScheduleTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71CFDA8DE0A502FEBA4983F3 /* ScheduleTimelineView.swift */; };
+		AC09FE5F8BB6776B30164736 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94CF24D31A91C5BC7520E92C /* SettingsView.swift */; };
+		B16F8198CB6D5DA08418E91F /* SummaryDashboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B3969824899F13AEF159BE7 /* SummaryDashboardView.swift */; };
+		7C069B801B69952363D66B21 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 825BC20E1C7BEF2DDDB2BE04 /* Theme.swift */; };
+		3742AEEFA53B8AF3F484662F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 3831FB58F244B5E352A882DC /* Assets.xcassets */; };
+		6BA61751AAFD206C6D291419 /* AppIcon.icns in Resources */ = {isa = PBXBuildFile; fileRef = 3AD5A646F70F24CBC6919336 /* AppIcon.icns */; };
+		F46DFB46EA6E35F68CFB3CFD /* MailPulseWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BD79D44B8FE527232D9E757B /* MailPulseWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		45D9E6F7872B2E3B453621CB /* libMailPulseCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 3FBF72B819A7DC9B9AD48C93 /* libMailPulseCore.a */; };
+		A55A1637CB46CEEFFE8E640D /* libMailPulseCore.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 3FBF72B819A7DC9B9AD48C93 /* libMailPulseCore.a */; };
+		12BDB6B0BC71F1F2A09E0892 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BABF735671878C2A43026E93 /* WidgetKit.framework */; };
+		CD6264C8D8EE535766149AE5 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = BABF735671878C2A43026E93 /* WidgetKit.framework */; };
+		06A0171E1E3759AB66388CB4 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CD7D485C53671A38B884380F /* SwiftUI.framework */; };
+		32E8E56C58E137502B2C85C2 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CD7D485C53671A38B884380F /* SwiftUI.framework */; };
+		F508610709960803D14E6F9D /* EventKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0FD164BF07ACB39E04ABB0C3 /* EventKit.framework */; };
+		8E8E9BA203999C12E478B9E1 /* Network.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A50D05EC6EBF10A12E1136AF /* Network.framework */; };
+		6777F060B6097EDC13AF9096 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 89A1CA389F3C0A7ABA23A685 /* Security.framework */; };
+		75476BF909989624A1252E0F /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0708A9ECC7E43FA041B86D09 /* UserNotifications.framework */; };
+		AE3FF43AA6A39BC1A16A1429 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3A455923F263CD6FB87D0543 /* AppKit.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		8437A6FE3203DA45608A9748 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A894B69FD4F1891FA0F8386D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 366D22DEE18A28C3171207F8;
+			remoteInfo = MailPulseCore;
+		};
+		336AA29333A7D403A29039F7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A894B69FD4F1891FA0F8386D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 08C062253C1514FEBDC6E45E;
+			remoteInfo = MailPulseWidget;
+		};
+		481BB8C5DA96A24254AC0CCC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A894B69FD4F1891FA0F8386D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 366D22DEE18A28C3171207F8;
+			remoteInfo = MailPulseCore;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		63113368D9879149744C024D /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				F46DFB46EA6E35F68CFB3CFD /* MailPulseWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		7BFC2642213B5F332AC66495 /* MailPulse.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MailPulse.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BD79D44B8FE527232D9E757B /* MailPulseWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MailPulseWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		3FBF72B819A7DC9B9AD48C93 /* libMailPulseCore.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = libMailPulseCore.a; sourceTree = BUILT_PRODUCTS_DIR; };
+		500ECF432A7D7C25E4D32E3D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = App/Info.plist; sourceTree = SOURCE_ROOT; };
+		654D21F1B9E9329380AA0E37 /* MailPulse.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App/MailPulse.entitlements; sourceTree = SOURCE_ROOT; };
+		3831FB58F244B5E352A882DC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = App/Assets.xcassets; sourceTree = SOURCE_ROOT; };
+		3AD5A646F70F24CBC6919336 /* AppIcon.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = Assets/AppIcon.icns; sourceTree = SOURCE_ROOT; };
+		D4AD8D499386FD9A6988301F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Widget/Info.plist; sourceTree = SOURCE_ROOT; };
+		ABB8E9C57202FDF9BA4C1FB2 /* MailPulseWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Widget/MailPulseWidget.entitlements; sourceTree = SOURCE_ROOT; };
+		159445B755D9067DEF7DB2FD /* CalendarService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Calendar/CalendarService.swift; sourceTree = SOURCE_ROOT; };
+		54F2252A00E8CA70081AF295 /* DigestPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Intelligence/DigestPipeline.swift; sourceTree = SOURCE_ROOT; };
+		E4DFE1CC6C34568519914546 /* DigestSummarizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Intelligence/DigestSummarizer.swift; sourceTree = SOURCE_ROOT; };
+		8B3C8A75F5D8A5AA011019EA /* OpenAIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Intelligence/OpenAIClient.swift; sourceTree = SOURCE_ROOT; };
+		4D583A648C5D71DFC12C2E1D /* ScheduleExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Intelligence/ScheduleExtractor.swift; sourceTree = SOURCE_ROOT; };
+		DB7ABC47A803224CFE880F8A /* MailEnums.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Models/MailEnums.swift; sourceTree = SOURCE_ROOT; };
+		8B1690A0DE6C20F3F1D5BBE6 /* MailModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Models/MailModels.swift; sourceTree = SOURCE_ROOT; };
+		8B54143E91E1526C6615767D /* SettingsModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Models/SettingsModels.swift; sourceTree = SOURCE_ROOT; };
+		19DC013386F1450483A8305F /* WidgetModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Models/WidgetModels.swift; sourceTree = SOURCE_ROOT; };
+		AB4FF710CBDEDAC283D25B06 /* AppleMailProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Providers/AppleMailProvider.swift; sourceTree = SOURCE_ROOT; };
+		B6C9CD61B3222BFB7C1AFFE8 /* IMAPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Providers/IMAPClient.swift; sourceTree = SOURCE_ROOT; };
+		C2AD1660C57E4169BF8C1981 /* IMAPMailProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Providers/IMAPMailProvider.swift; sourceTree = SOURCE_ROOT; };
+		07CB624A3405F58D735BCF3E /* MIMEDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Providers/MIMEDecoder.swift; sourceTree = SOURCE_ROOT; };
+		697A6789767C8AED4C924A96 /* MailProviderPresets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Providers/MailProviderPresets.swift; sourceTree = SOURCE_ROOT; };
+		50319ACC8F6D8BCC76F42BB1 /* MailProviderProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Providers/MailProviderProtocol.swift; sourceTree = SOURCE_ROOT; };
+		180E7D0674AAB61884AEB698 /* NetworkSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Providers/NetworkSession.swift; sourceTree = SOURCE_ROOT; };
+		C4398A984DDB60CF225EAEE9 /* SMTPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Providers/SMTPClient.swift; sourceTree = SOURCE_ROOT; };
+		EEA17CD2931D07DCD0E48253 /* DigestStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Storage/DigestStore.swift; sourceTree = SOURCE_ROOT; };
+		10D983BA8CB9D129CED0C1A5 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Storage/KeychainStore.swift; sourceTree = SOURCE_ROOT; };
+		D15A5566B81310528EC65D30 /* SharedConstants.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Storage/SharedConstants.swift; sourceTree = SOURCE_ROOT; };
+		00A005C5CA88ECFF69B81118 /* SharedSnapshotStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Packages/MailPulseCore/Sources/MailPulseCore/Storage/SharedSnapshotStore.swift; sourceTree = SOURCE_ROOT; };
+		FFCF8E23E8F094A0E350A466 /* MailPulseWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widget/Sources/MailPulseWidget.swift; sourceTree = SOURCE_ROOT; };
+		E081008C5F7FC50A15B92E46 /* MailPulseWidgetBundle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Widget/Sources/MailPulseWidgetBundle.swift; sourceTree = SOURCE_ROOT; };
+		40970B9A925C7DF5FDC10D7E /* AppViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/AppViewModel.swift; sourceTree = SOURCE_ROOT; };
+		91392365215EFF23E039B403 /* EmailListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/EmailListView.swift; sourceTree = SOURCE_ROOT; };
+		4220D223CEC7EC781501D5BC /* MailPulseApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/MailPulseApp.swift; sourceTree = SOURCE_ROOT; };
+		5FA28C4AA183BF59BC96F97D /* MainContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/MainContentView.swift; sourceTree = SOURCE_ROOT; };
+		6DBA2C7998CF16E08274EE32 /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/MenuBarView.swift; sourceTree = SOURCE_ROOT; };
+		71CFDA8DE0A502FEBA4983F3 /* ScheduleTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/ScheduleTimelineView.swift; sourceTree = SOURCE_ROOT; };
+		94CF24D31A91C5BC7520E92C /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/SettingsView.swift; sourceTree = SOURCE_ROOT; };
+		2B3969824899F13AEF159BE7 /* SummaryDashboardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/SummaryDashboardView.swift; sourceTree = SOURCE_ROOT; };
+		825BC20E1C7BEF2DDDB2BE04 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/Sources/Theme.swift; sourceTree = SOURCE_ROOT; };
+		BABF735671878C2A43026E93 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		CD7D485C53671A38B884380F /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		0FD164BF07ACB39E04ABB0C3 /* EventKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = EventKit.framework; path = System/Library/Frameworks/EventKit.framework; sourceTree = SDKROOT; };
+		A50D05EC6EBF10A12E1136AF /* Network.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Network.framework; path = System/Library/Frameworks/Network.framework; sourceTree = SDKROOT; };
+		89A1CA389F3C0A7ABA23A685 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		0708A9ECC7E43FA041B86D09 /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
+		3A455923F263CD6FB87D0543 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		741EB2F64B1F5447E7FBE3B2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		52DBA50DF5764DBDA80D0993 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A55A1637CB46CEEFFE8E640D,
+				CD6264C8D8EE535766149AE5,
+				32E8E56C58E137502B2C85C2,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3E518596E7064BE8FB6BBAD7 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				45D9E6F7872B2E3B453621CB,
+				12BDB6B0BC71F1F2A09E0892,
+				06A0171E1E3759AB66388CB4,
+				F508610709960803D14E6F9D,
+				8E8E9BA203999C12E478B9E1,
+				6777F060B6097EDC13AF9096,
+				75476BF909989624A1252E0F,
+				AE3FF43AA6A39BC1A16A1429,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		5C9F7DBDB6ED995E004292C4 = {
+			isa = PBXGroup;
+			children = (
+				AC06861BFCA7A1215E0AF30F /* App */,
+				78F5E01D393FD98B1D9B0D2E /* Widget */,
+				9901312C3D1A2D51B1C169CA /* MailPulseCore */,
+				C7D1EE35EE2947068DB65115 /* Assets */,
+				85A2E1B2EA58C3C69CA76DB3 /* Frameworks */,
+				0F5BE64A1AC73625683817C8 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		AC06861BFCA7A1215E0AF30F /* App */ = {
+			isa = PBXGroup;
+			children = (
+				D3469B724C18799F3A63CD01 /* Sources */,
+				500ECF432A7D7C25E4D32E3D /* Info.plist */,
+				654D21F1B9E9329380AA0E37 /* MailPulse.entitlements */,
+				3831FB58F244B5E352A882DC /* Assets.xcassets */,
+			);
+			name = App;
+			sourceTree = "<group>";
+		};
+		D3469B724C18799F3A63CD01 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				40970B9A925C7DF5FDC10D7E /* AppViewModel.swift */,
+				91392365215EFF23E039B403 /* EmailListView.swift */,
+				4220D223CEC7EC781501D5BC /* MailPulseApp.swift */,
+				5FA28C4AA183BF59BC96F97D /* MainContentView.swift */,
+				6DBA2C7998CF16E08274EE32 /* MenuBarView.swift */,
+				71CFDA8DE0A502FEBA4983F3 /* ScheduleTimelineView.swift */,
+				94CF24D31A91C5BC7520E92C /* SettingsView.swift */,
+				2B3969824899F13AEF159BE7 /* SummaryDashboardView.swift */,
+				825BC20E1C7BEF2DDDB2BE04 /* Theme.swift */,
+			);
+			name = Sources;
+			sourceTree = "<group>";
+		};
+		78F5E01D393FD98B1D9B0D2E /* Widget */ = {
+			isa = PBXGroup;
+			children = (
+				E5AC234C39649329F255A8F5 /* Sources */,
+				D4AD8D499386FD9A6988301F /* Info.plist */,
+				ABB8E9C57202FDF9BA4C1FB2 /* MailPulseWidget.entitlements */,
+			);
+			name = Widget;
+			sourceTree = "<group>";
+		};
+		E5AC234C39649329F255A8F5 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				FFCF8E23E8F094A0E350A466 /* MailPulseWidget.swift */,
+				E081008C5F7FC50A15B92E46 /* MailPulseWidgetBundle.swift */,
+			);
+			name = Sources;
+			sourceTree = "<group>";
+		};
+		9901312C3D1A2D51B1C169CA /* MailPulseCore */ = {
+			isa = PBXGroup;
+			children = (
+				159445B755D9067DEF7DB2FD /* CalendarService.swift */,
+				54F2252A00E8CA70081AF295 /* DigestPipeline.swift */,
+				E4DFE1CC6C34568519914546 /* DigestSummarizer.swift */,
+				8B3C8A75F5D8A5AA011019EA /* OpenAIClient.swift */,
+				4D583A648C5D71DFC12C2E1D /* ScheduleExtractor.swift */,
+				DB7ABC47A803224CFE880F8A /* MailEnums.swift */,
+				8B1690A0DE6C20F3F1D5BBE6 /* MailModels.swift */,
+				8B54143E91E1526C6615767D /* SettingsModels.swift */,
+				19DC013386F1450483A8305F /* WidgetModels.swift */,
+				AB4FF710CBDEDAC283D25B06 /* AppleMailProvider.swift */,
+				B6C9CD61B3222BFB7C1AFFE8 /* IMAPClient.swift */,
+				C2AD1660C57E4169BF8C1981 /* IMAPMailProvider.swift */,
+				07CB624A3405F58D735BCF3E /* MIMEDecoder.swift */,
+				697A6789767C8AED4C924A96 /* MailProviderPresets.swift */,
+				50319ACC8F6D8BCC76F42BB1 /* MailProviderProtocol.swift */,
+				180E7D0674AAB61884AEB698 /* NetworkSession.swift */,
+				C4398A984DDB60CF225EAEE9 /* SMTPClient.swift */,
+				EEA17CD2931D07DCD0E48253 /* DigestStore.swift */,
+				10D983BA8CB9D129CED0C1A5 /* KeychainStore.swift */,
+				D15A5566B81310528EC65D30 /* SharedConstants.swift */,
+				00A005C5CA88ECFF69B81118 /* SharedSnapshotStore.swift */,
+			);
+			name = MailPulseCore;
+			sourceTree = "<group>";
+		};
+		C7D1EE35EE2947068DB65115 /* Assets */ = {
+			isa = PBXGroup;
+			children = (
+				3AD5A646F70F24CBC6919336 /* AppIcon.icns */,
+			);
+			name = Assets;
+			sourceTree = "<group>";
+		};
+		85A2E1B2EA58C3C69CA76DB3 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				BABF735671878C2A43026E93 /* WidgetKit.framework */,
+				CD7D485C53671A38B884380F /* SwiftUI.framework */,
+				0FD164BF07ACB39E04ABB0C3 /* EventKit.framework */,
+				A50D05EC6EBF10A12E1136AF /* Network.framework */,
+				89A1CA389F3C0A7ABA23A685 /* Security.framework */,
+				0708A9ECC7E43FA041B86D09 /* UserNotifications.framework */,
+				3A455923F263CD6FB87D0543 /* AppKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		0F5BE64A1AC73625683817C8 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7BFC2642213B5F332AC66495 /* MailPulse.app */,
+				BD79D44B8FE527232D9E757B /* MailPulseWidget.appex */,
+				3FBF72B819A7DC9B9AD48C93 /* libMailPulseCore.a */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		366D22DEE18A28C3171207F8 /* MailPulseCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 76B926CA8CFC7BEFC2C9F753 /* Build configuration list for PBXNativeTarget "MailPulseCore" */;
+			buildPhases = (
+				CFF8F7D58D159F994367651E /* Sources */,
+				741EB2F64B1F5447E7FBE3B2 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MailPulseCore;
+			productName = MailPulseCore;
+			productReference = 3FBF72B819A7DC9B9AD48C93 /* libMailPulseCore.a */;
+			productType = "com.apple.product-type.library.static";
+		};
+		08C062253C1514FEBDC6E45E /* MailPulseWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 81A79432B4642CB9C15EEC0D /* Build configuration list for PBXNativeTarget "MailPulseWidget" */;
+			buildPhases = (
+				4449C2E18207B88D5DBEAB0F /* Sources */,
+				52DBA50DF5764DBDA80D0993 /* Frameworks */,
+				A071893627EA62DCD050913A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B467F17B115583B4F67E69BD /* PBXTargetDependency */,
+			);
+			name = MailPulseWidget;
+			productName = MailPulseWidget;
+			productReference = BD79D44B8FE527232D9E757B /* MailPulseWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A5D7FA378E3C26D89E7708CC /* MailPulse */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B186BC2C211B2223E9112E6F /* Build configuration list for PBXNativeTarget "MailPulse" */;
+			buildPhases = (
+				EA521E1F1EE6F309250A71A4 /* Sources */,
+				3E518596E7064BE8FB6BBAD7 /* Frameworks */,
+				774A55ACC37A45D866A2605E /* Resources */,
+				63113368D9879149744C024D /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CAB8256A32E0530A774544DE /* PBXTargetDependency */,
+				25059857548ACE82141118B4 /* PBXTargetDependency */,
+			);
+			name = MailPulse;
+			productName = MailPulse;
+			productReference = 7BFC2642213B5F332AC66495 /* MailPulse.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A894B69FD4F1891FA0F8386D /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 84521FC9818EF99BC1547513 /* Build configuration list for PBXProject "MailPulse" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				zh_CN,
+				Base,
+			);
+			mainGroup = 5C9F7DBDB6ED995E004292C4;
+			productRefGroup = 0F5BE64A1AC73625683817C8 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A5D7FA378E3C26D89E7708CC /* MailPulse */,
+				08C062253C1514FEBDC6E45E /* MailPulseWidget */,
+				366D22DEE18A28C3171207F8 /* MailPulseCore */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A071893627EA62DCD050913A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		774A55ACC37A45D866A2605E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3742AEEFA53B8AF3F484662F /* Assets.xcassets in Resources */,
+				6BA61751AAFD206C6D291419 /* AppIcon.icns in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		CFF8F7D58D159F994367651E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7F7C5DE9FC80563296783664,
+				7D1FA727B63A2E55E5AC02B7,
+				48069A8961EEF5F2386B6378,
+				461A1BB7CABA7E04135EEB6B,
+				BD4F30D862E021D295CF5304,
+				C0E51013975DF51119A6ED71,
+				4027F6BA2871E69BA305F335,
+				03208D63991872A7473DD8B0,
+				9B2B10014A8A574F5AD95899,
+				F1E14D7AED70DC38146A856E,
+				A7D5F68772CE9C0812102646,
+				E2B53400DD1A62EC7EFE74CF,
+				0AF865590FA50855E7FD479C,
+				5E699E954C0D25969BCC9350,
+				7AF8F0A2D0889B89972AF892,
+				97FBC9FCB005E1C629060D75,
+				774A2148A5F47DD4B5D34A04,
+				8091FEA8709E30746CF988B3,
+				CF949A88B50D084F160F03F2,
+				9B62C22FEB5AF921A2A6660D,
+				65D9FD368F317C275B8607C1,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4449C2E18207B88D5DBEAB0F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3116AA6F7AE9ADFDE0B6C716,
+				68A96A7B36E1F8B9B1FB5CFA,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EA521E1F1EE6F309250A71A4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4257C99FD027161A1838A469,
+				BD76DDD6BBD84F318E83CB46,
+				938AC1864DCE45ED3B28604F,
+				565158C676CA28C7A1708CF2,
+				A54DC5C5DFC58AEB026DC775,
+				0FAC2317938F52308BDDE573,
+				AC09FE5F8BB6776B30164736,
+				B16F8198CB6D5DA08418E91F,
+				7C069B801B69952363D66B21,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		CAB8256A32E0530A774544DE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 366D22DEE18A28C3171207F8 /* MailPulseCore */;
+			targetProxy = 8437A6FE3203DA45608A9748 /* PBXContainerItemProxy */;
+		};
+		25059857548ACE82141118B4 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 08C062253C1514FEBDC6E45E /* MailPulseWidget */;
+			targetProxy = 336AA29333A7D403A29039F7 /* PBXContainerItemProxy */;
+		};
+		B467F17B115583B4F67E69BD /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 366D22DEE18A28C3171207F8 /* MailPulseCore */;
+			targetProxy = 481BB8C5DA96A24254AC0CCC /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1906E0EF4085ACA632BF8391 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "$(ARCHS_STANDARD)";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGNING_REQUIRED = NO;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		435E92C4F9FC9F53BD40882D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = "$(ARCHS_STANDARD)";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGNING_REQUIRED = NO;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = macosx;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		991DFC0C6D21E83BCA4A45AE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				DEFINES_MODULE = YES;
+				PRODUCT_MODULE_NAME = MailPulseCore;
+				PRODUCT_NAME = MailPulseCore;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		1E22AAE78EC484CCED2EDBF4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				DEFINES_MODULE = YES;
+				PRODUCT_MODULE_NAME = MailPulseCore;
+				PRODUCT_NAME = MailPulseCore;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		75DD2E75FBE29D839E03E059 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Widget/MailPulseWidget.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGNING_REQUIRED = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.alexwei.mailpulse.widget;
+				PRODUCT_NAME = MailPulseWidget;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		93D69EB6FB77A1EA3D6427C1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Widget/MailPulseWidget.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGNING_REQUIRED = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks @executable_path/../../../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.alexwei.mailpulse.widget;
+				PRODUCT_NAME = MailPulseWidget;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		793EA8107F7E08300A3CD29E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/MailPulse.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGNING_REQUIRED = NO;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.alexwei.mailpulse;
+				PRODUCT_NAME = MailPulse;
+			};
+			name = Debug;
+		};
+		B2E4B064712594BD64884B20 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = App/MailPulse.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CODE_SIGNING_REQUIRED = NO;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = com.alexwei.mailpulse;
+				PRODUCT_NAME = MailPulse;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		84521FC9818EF99BC1547513 /* Build configuration list for PBXProject "MailPulse" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1906E0EF4085ACA632BF8391 /* Debug */,
+				435E92C4F9FC9F53BD40882D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		76B926CA8CFC7BEFC2C9F753 /* Build configuration list for PBXNativeTarget "MailPulseCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				991DFC0C6D21E83BCA4A45AE /* Debug */,
+				1E22AAE78EC484CCED2EDBF4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		81A79432B4642CB9C15EEC0D /* Build configuration list for PBXNativeTarget "MailPulseWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				75DD2E75FBE29D839E03E059 /* Debug */,
+				93D69EB6FB77A1EA3D6427C1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B186BC2C211B2223E9112E6F /* Build configuration list for PBXNativeTarget "MailPulse" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				793EA8107F7E08300A3CD29E /* Debug */,
+				B2E4B064712594BD64884B20 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A894B69FD4F1891FA0F8386D /* Project object */;
+}
