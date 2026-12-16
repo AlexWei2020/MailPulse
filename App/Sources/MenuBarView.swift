@@ -10,7 +10,7 @@ struct MenuBarView: View {
             // Header
             HStack {
                 HStack(spacing: 8) {
-                    Image(systemName: "envelope.badge.clock.fill")
+                    Image(systemName: "envelope.badge.fill")
                         .foregroundStyle(PulseTheme.indigo)
                         .font(.title3)
                     VStack(alignment: .leading, spacing: 1) {

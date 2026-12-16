@@ -279,7 +279,7 @@ struct SummaryDashboardView: View {
                 Circle()
                     .fill(PulseTheme.indigo.opacity(0.10))
                     .frame(width: 82, height: 82)
-                Image(systemName: "envelope.badge.clock")
+                Image(systemName: "envelope.badge.fill")
                     .font(.system(size: 36))
                     .foregroundStyle(PulseTheme.indigo)
             }

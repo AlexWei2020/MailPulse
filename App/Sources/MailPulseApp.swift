@@ -34,7 +34,7 @@ struct MailPulseApp: App {
             }
         }
 
-        MenuBarExtra("MailPulse", systemImage: "envelope.badge.clock") {
+        MenuBarExtra("MailPulse", systemImage: "envelope.badge") {
             MenuBarView(viewModel: viewModel) {
                 NSApp.activate(ignoringOtherApps: true)
                 openWindow(id: "main")

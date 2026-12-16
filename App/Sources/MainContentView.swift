@@ -113,7 +113,7 @@ struct MainContentView: View {
                         RoundedRectangle(cornerRadius: 10, style: .continuous)
                             .fill(PulseTheme.heroGradient)
                             .frame(width: 34, height: 34)
-                        Image(systemName: "envelope.badge.clock.fill")
+                        Image(systemName: "envelope.badge.fill")
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(.white)
                     }

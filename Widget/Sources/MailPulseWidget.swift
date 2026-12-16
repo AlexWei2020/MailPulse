@@ -67,7 +67,7 @@ private struct SmallWidgetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Image(systemName: "envelope.badge.clock")
+                Image(systemName: "envelope.badge.fill")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.indigo)
                 Text("MailPulse")
@@ -139,7 +139,7 @@ private struct MediumWidgetView: View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) {
-                    Image(systemName: "envelope.badge.clock")
+                    Image(systemName: "envelope.badge.fill")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.indigo)
                     Text("MailPulse")
@@ -215,7 +215,7 @@ private struct LargeWidgetView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 HStack(spacing: 6) {
-                    Image(systemName: "envelope.badge.clock")
+                    Image(systemName: "envelope.badge.fill")
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.indigo)
                     Text("MailPulse 今日简报")
