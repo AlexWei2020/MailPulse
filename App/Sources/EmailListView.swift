@@ -104,6 +104,7 @@ struct EmailListView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List(summaries, selection: $viewModel.selectedEmailID) { item in
+                    let hasVisibleSchedule = !viewModel.schedules(forEmailID: item.id).isEmpty
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
                             if item.isUnread {
@@ -133,7 +134,7 @@ struct EmailListView: View {
                         HStack(spacing: 6) {
                             PriorityBadge(priority: item.priority)
                             CategoryPill(category: item.category)
-                            if item.hasSchedule {
+                            if hasVisibleSchedule {
                                 Label("含日程", systemImage: "calendar")
                                     .font(.caption2)
                                     .foregroundStyle(PulseTheme.indigo)
@@ -160,7 +161,6 @@ struct EmailListView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    // Header
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 8) {
                             PriorityBadge(priority: summary.priority)
@@ -203,7 +203,6 @@ struct EmailListView: View {
                         }
                     }
 
-                    // Smart summary box
                     VStack(alignment: .leading, spacing: 6) {
                         Label("智能摘要", systemImage: "sparkles")
                             .font(.subheadline.weight(.semibold))
@@ -217,7 +216,6 @@ struct EmailListView: View {
                     .padding(14)
                     .background(PulseTheme.indigo.opacity(0.07), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
 
-                    // Extracted schedules from this email
                     if !relatedSchedules.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Label("从此邮件提取的日程节点 (\(relatedSchedules.count))", systemImage: "calendar.badge.clock")
@@ -256,6 +254,15 @@ struct EmailListView: View {
                                         .buttonStyle(.bordered)
                                         .controlSize(.small)
                                     }
+
+                                    Button {
+                                        viewModel.ignoreSchedule(item)
+                                    } label: {
+                                        Image(systemName: "eye.slash")
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                    .help("忽略并移入已隐藏日程")
                                 }
                                 .pulseCard(padding: 12, cornerRadius: 10)
                             }
@@ -264,7 +271,6 @@ struct EmailListView: View {
 
                     Divider()
 
-                    // Full plain text body
                     VStack(alignment: .leading, spacing: 8) {
                         Text("邮件正文")
                             .font(.subheadline.weight(.semibold))
@@ -299,7 +305,7 @@ struct EmailListView: View {
                 .foregroundStyle(.secondary)
             Text("尚未同步今日邮件")
                 .font(.title3.weight(.semibold))
-            Text("点击「立即整理」或「示例演示」获取今日邮件摘要。")
+            Text("点击右上角「同步邮件」获取今日邮件摘要。")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }

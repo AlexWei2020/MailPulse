@@ -66,8 +66,9 @@ final class AppViewModel: ObservableObject {
     @Published var highlightedScheduleID: String?
     @Published var editingSchedule: ScheduleItem?
 
-    @Published var isDemoMode: Bool = false
     @Published var isSyncing: Bool = false
+    @Published var isReprocessing: Bool = false
+    @Published var engineSettingsDirty: Bool = false
     @Published var lastSyncDate: Date?
     @Published var syncErrorBanner: String?
     @Published var toastMessage: String?
@@ -75,6 +76,7 @@ final class AppViewModel: ObservableObject {
     @Published var digest: DailyDigest?
     @Published var settings: AppSettings
     @Published var addedCalendarMap: [String: AddedCalendarRecord]
+    @Published var ignoredScheduleIDs: Set<String>
     @Published var sourceStatuses: [SourceSyncStatus] = []
 
     @Published var calendarAuthStatus: CalendarAuthStatus = .notDetermined
@@ -85,11 +87,38 @@ final class AppViewModel: ObservableObject {
     @Published var emailSearchText: String = ""
 
     @Published var llmAPIKeyInput: String = ""
+    @Published var isFetchingModels: Bool = false
+    @Published var llmModelsError: String?
+    @Published var isTestingLLM: Bool = false
+    @Published var llmTestResult: LLMConnectionTestResult?
+
     @Published var appleMailTestStatus: String?
     @Published var isTestingAppleMail: Bool = false
 
     @Published var isSendingSummaryEmail: Bool = false
     @Published var showSendSummarySheet: Bool = false
+
+    @Published var keepRunningInMenuBar: Bool {
+        didSet {
+            guard keepRunningInMenuBar != oldValue else { return }
+            settings.keepRunningInMenuBar = keepRunningInMenuBar
+            saveSettings()
+            if keepRunningInMenuBar {
+                showToast("已开启后台常驻菜单栏，关闭窗口后将继续在后台同步")
+            } else {
+                NSApp.setActivationPolicy(.regular)
+                let hasVisibleMain = NSApp.windows.contains {
+                    $0.isVisible && MailPulseAppDelegate.isMainAppWindow($0)
+                }
+                if !hasVisibleMain {
+                    requestOpenMainWindow()
+                }
+            }
+        }
+    }
+
+    var allowForceQuit: Bool = false
+    var openMainWindowHandler: (() -> Void)?
 
     private var pollingTask: Task<Void, Never>?
     private var toastDismissTask: Task<Void, Never>?
@@ -99,21 +128,16 @@ final class AppViewModel: ObservableObject {
         let store = DigestStore.shared
         let loadedSettings = store.loadSettings()
         self.settings = loadedSettings
+        self.keepRunningInMenuBar = loadedSettings.keepRunningInMenuBar
         self.addedCalendarMap = store.loadAddedCalendarMap()
+        self.ignoredScheduleIDs = store.loadIgnoredScheduleIDs()
         self.llmAPIKeyInput = KeychainStore.loadSecret(account: Self.llmKeychainAccount) ?? ""
         self.digest = store.loadDigest()
         self.lastSyncDate = self.digest?.generatedAt
 
         refreshCalendarState()
         rebuildIdleSourceStatuses()
-
-        if CommandLine.arguments.contains("--demo") {
-            Task { [weak self] in
-                await self?.loadDemoData()
-            }
-        } else {
-            restartPollingTimer()
-        }
+        restartPollingTimer()
     }
 
     deinit {
@@ -121,12 +145,24 @@ final class AppViewModel: ObservableObject {
         toastDismissTask?.cancel()
     }
 
-    // MARK: - Computed Helpers
+    // MARK: - Window & App Lifecycle
 
-    var unaddedScheduleCount: Int {
-        guard let digest else { return 0 }
-        return digest.scheduleItems.filter { !isScheduleAdded($0) }.count
+    func requestOpenMainWindow() {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate(ignoringOtherApps: true)
+        if let handler = openMainWindowHandler {
+            handler()
+        } else if let existing = NSApp.windows.first(where: { MailPulseAppDelegate.isMainAppWindow($0) }) {
+            existing.makeKeyAndOrderFront(nil)
+        }
     }
+
+    func quitCompletely() {
+        allowForceQuit = true
+        NSApp.terminate(nil)
+    }
+
+    // MARK: - Computed Helpers
 
     var sortedSchedules: [ScheduleItem] {
         guard let digest else { return [] }
@@ -136,6 +172,18 @@ final class AppViewModel: ObservableObject {
             }
             return lhs.priority < rhs.priority
         }
+    }
+
+    var activeSchedules: [ScheduleItem] {
+        sortedSchedules.filter { !ignoredScheduleIDs.contains($0.id) }
+    }
+
+    var ignoredSchedules: [ScheduleItem] {
+        sortedSchedules.filter { ignoredScheduleIDs.contains($0.id) }
+    }
+
+    var unaddedScheduleCount: Int {
+        activeSchedules.filter { !isScheduleAdded($0) }.count
     }
 
     var filteredEmailSummaries: [EmailSummaryItem] {
@@ -170,7 +218,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func schedules(forEmailID emailID: String) -> [ScheduleItem] {
-        sortedSchedules.filter { $0.sourceEmailID == emailID }
+        activeSchedules.filter { $0.sourceEmailID == emailID }
     }
 
     func isScheduleAdded(_ item: ScheduleItem) -> Bool {
@@ -213,7 +261,7 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    // MARK: - Polling & Sync
+    // MARK: - Polling, Sync & Reprocess
 
     func restartPollingTimer() {
         pollingTask?.cancel()
@@ -222,9 +270,7 @@ final class AppViewModel: ObservableObject {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: UInt64(minutes) * 60 * 1_000_000_000)
                 guard !Task.isCancelled, let self else { break }
-                if !self.isDemoMode {
-                    await self.syncNow()
-                }
+                await self.syncNow()
             }
         }
     }
@@ -253,9 +299,8 @@ final class AppViewModel: ObservableObject {
     }
 
     func syncNow() async {
-        guard !isSyncing else { return }
+        guard !isSyncing, !isReprocessing else { return }
         isSyncing = true
-        isDemoMode = false
         syncErrorBanner = nil
 
         let enabledIMAP = settings.imapAccounts.filter(\.isEnabled)
@@ -382,7 +427,6 @@ final class AppViewModel: ObservableObject {
             }
         }
 
-        // Deduplicate by message id or subject+sender+minute across sources
         let dedupedEmails = deduplicateEmails(collectedEmails)
 
         let processed = await pipeline.process(
@@ -394,6 +438,7 @@ final class AppViewModel: ObservableObject {
 
         self.digest = processed
         self.lastSyncDate = processed.generatedAt
+        self.engineSettingsDirty = false
         if selectedEmailID == nil || !processed.emails.contains(where: { $0.id == selectedEmailID }) {
             selectedEmailID = processed.emailSummaries.first?.id
         }
@@ -404,55 +449,62 @@ final class AppViewModel: ObservableObject {
             errors.append("本地缓存保存失败：\(error.localizedDescription)")
         }
 
-        publishWidgetSnapshot(from: processed, isSample: false)
+        publishWidgetSnapshot(from: processed)
 
         if !errors.isEmpty {
             syncErrorBanner = errors.joined(separator: " ｜ ")
         } else {
-            showToast("已完成今日邮件整理：共 \(processed.totalEmailsToday) 封邮件，提取 \(processed.scheduleItems.count) 个日程节点")
+            let activeCount = processed.scheduleItems.filter { !ignoredScheduleIDs.contains($0.id) }.count
+            showToast("已完成今日邮件同步：共 \(processed.totalEmailsToday) 封邮件，\(activeCount) 个日程节点")
             sendUrgentNotificationIfNeeded(for: processed)
         }
 
         isSyncing = false
     }
 
-    func loadDemoData() async {
-        isSyncing = true
-        syncErrorBanner = nil
-        isDemoMode = true
+    func reprocessDigest() async {
+        guard !isSyncing, !isReprocessing else { return }
+        guard let existingDigest = digest, !existingDigest.emails.isEmpty else {
+            await syncNow()
+            return
+        }
 
-        let now = Date()
-        let demoEmails = DigestPipeline.demoEmails(referenceDate: now)
+        isReprocessing = true
+        syncErrorBanner = nil
+
         let processed = await pipeline.process(
-            emails: demoEmails,
+            emails: existingDigest.emails,
             settings: settings,
             existingCalendarMap: addedCalendarMap,
-            referenceDate: now
+            referenceDate: Date()
         )
 
         self.digest = processed
         self.lastSyncDate = processed.generatedAt
+        self.engineSettingsDirty = false
         if selectedEmailID == nil || !processed.emails.contains(where: { $0.id == selectedEmailID }) {
             selectedEmailID = processed.emailSummaries.first?.id
         }
 
-        sourceStatuses = [
-            SourceSyncStatus(
-                id: "demo-source",
-                name: "示例邮件数据集",
-                kind: .appleMail,
-                state: .success(count: demoEmails.count),
-                updatedAt: now
-            )
-        ]
+        do {
+            try DigestStore.shared.saveDigest(processed)
+        } catch {
+            syncErrorBanner = "保存重新整理结果失败：\(error.localizedDescription)"
+        }
 
-        publishWidgetSnapshot(from: processed, isSample: true)
-        showToast("已载入 \(demoEmails.count) 封示例邮件与日程节点")
-        isSyncing = false
+        publishWidgetSnapshot(from: processed)
+
+        let activeCount = processed.scheduleItems.filter { !ignoredScheduleIDs.contains($0.id) }.count
+        showToast("已使用当前智能引擎重新整理：\(processed.totalEmailsToday) 封邮件，\(activeCount) 个日程节点")
+        isReprocessing = false
     }
 
-    private func publishWidgetSnapshot(from digest: DailyDigest, isSample: Bool) {
-        let snapshot = WidgetSnapshot.from(digest: digest, isSampleData: isSample)
+    private func publishWidgetSnapshot(from digest: DailyDigest) {
+        let snapshot = WidgetSnapshot.from(
+            digest: digest,
+            isSampleData: false,
+            ignoredScheduleIDs: ignoredScheduleIDs
+        )
         do {
             try SharedSnapshotStore.save(snapshot)
             WidgetCenter.shared.reloadAllTimelines()
@@ -472,6 +524,47 @@ final class AppViewModel: ObservableObject {
             }
         }
         return result
+    }
+
+    // MARK: - Ignore / Restore Schedules
+
+    func ignoreSchedule(_ item: ScheduleItem) {
+        do {
+            try DigestStore.shared.ignoreSchedule(id: item.id)
+            ignoredScheduleIDs.insert(item.id)
+            if let digest {
+                publishWidgetSnapshot(from: digest)
+            }
+            showToast("已隐藏「\(item.title)」，可在「已隐藏日程」中恢复")
+        } catch {
+            syncErrorBanner = "隐藏日程失败：\(error.localizedDescription)"
+        }
+    }
+
+    func restoreSchedule(_ item: ScheduleItem) {
+        do {
+            try DigestStore.shared.restoreIgnoredSchedule(id: item.id)
+            ignoredScheduleIDs.remove(item.id)
+            if let digest {
+                publishWidgetSnapshot(from: digest)
+            }
+            showToast("已恢复显示「\(item.title)」")
+        } catch {
+            syncErrorBanner = "恢复日程失败：\(error.localizedDescription)"
+        }
+    }
+
+    func restoreAllIgnoredSchedules() {
+        do {
+            try DigestStore.shared.clearIgnoredSchedules()
+            ignoredScheduleIDs.removeAll()
+            if let digest {
+                publishWidgetSnapshot(from: digest)
+            }
+            showToast("已恢复全部隐藏日程")
+        } catch {
+            syncErrorBanner = "恢复全部日程失败：\(error.localizedDescription)"
+        }
     }
 
     // MARK: - EventKit Calendar
@@ -517,7 +610,7 @@ final class AppViewModel: ObservableObject {
             addedCalendarMap[item.id] = record
             updateScheduleItemInDigest(id: item.id, updatedItem: nil, record: record)
             if let digest {
-                publishWidgetSnapshot(from: digest, isSample: isDemoMode)
+                publishWidgetSnapshot(from: digest)
             }
             showToast("已将「\(item.title)」添加到「\(record.calendarName)」")
         } catch {
@@ -542,9 +635,10 @@ final class AppViewModel: ObservableObject {
         }
 
         let cleanLocation = location?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let edited = ScheduleItem(
             id: original.id,
-            title: title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? original.title : title.trimmingCharacters(in: .whitespacesAndNewlines),
+            title: trimmedTitle.isEmpty ? original.title : trimmedTitle,
             startDate: startDate,
             endDate: max(endDate, startDate.addingTimeInterval(isAllDay ? 0 : 1800)),
             isAllDay: isAllDay,
@@ -569,10 +663,8 @@ final class AppViewModel: ObservableObject {
             addedCalendarMap[edited.id] = record
             updateScheduleItemInDigest(id: edited.id, updatedItem: edited, record: record)
             if let digest {
-                if !isDemoMode {
-                    try? DigestStore.shared.saveDigest(digest)
-                }
-                publishWidgetSnapshot(from: digest, isSample: isDemoMode)
+                try? DigestStore.shared.saveDigest(digest)
+                publishWidgetSnapshot(from: digest)
             }
             editingSchedule = nil
             showToast("已更新并添加「\(edited.title)」到「\(record.calendarName)」")
@@ -582,15 +674,14 @@ final class AppViewModel: ObservableObject {
     }
 
     func addAllSchedulesToCalendar() async {
-        guard let digest else { return }
         if calendarAuthStatus != .authorized {
             let ok = await requestCalendarAccess()
             guard ok else { return }
         }
 
-        let pending = digest.scheduleItems.filter { !isScheduleAdded($0) }
+        let pending = activeSchedules.filter { !isScheduleAdded($0) }
         guard !pending.isEmpty else {
-            showToast("所有日程节点均已加入日历")
+            showToast("当前所有可见日程节点均已加入日历")
             return
         }
 
@@ -614,10 +705,8 @@ final class AppViewModel: ObservableObject {
         }
 
         if let updatedDigest = self.digest {
-            if !isDemoMode {
-                try? DigestStore.shared.saveDigest(updatedDigest)
-            }
-            publishWidgetSnapshot(from: updatedDigest, isSample: isDemoMode)
+            try? DigestStore.shared.saveDigest(updatedDigest)
+            publishWidgetSnapshot(from: updatedDigest)
         }
 
         if let lastError, addedCount == 0 {
@@ -665,10 +754,67 @@ final class AppViewModel: ObservableObject {
                 emailSummaries: current.emailSummaries,
                 scheduleItems: items,
                 emails: current.emails,
-                usedLLM: current.usedLLM
+                usedLLM: current.usedLLM,
+                summaryUsedLLM: current.summaryUsedLLM,
+                scheduleUsedLLM: current.scheduleUsedLLM,
+                classificationUsedLLM: current.classificationUsedLLM,
+                llmFallbackNote: current.llmFallbackNote
             )
             self.digest = current
         }
+    }
+
+    // MARK: - LLM API & Engines
+
+    func markEngineSettingsDirty() {
+        if digest != nil {
+            engineSettingsDirty = true
+        }
+    }
+
+    func fetchLLMModels() async {
+        guard !isFetchingModels else { return }
+        isFetchingModels = true
+        llmModelsError = nil
+
+        let key = llmAPIKeyInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !key.isEmpty {
+            saveLLMAPIKey(key)
+        }
+
+        do {
+            let models = try await OpenAIClient().fetchModels(
+                baseURL: settings.llmConfig.baseURL,
+                apiKey: key
+            )
+            settings.llmConfig.availableModels = models
+            if !models.isEmpty && (settings.llmConfig.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !models.contains(settings.llmConfig.model)) {
+                if settings.llmConfig.model.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    settings.llmConfig.model = models[0]
+                }
+            }
+            saveSettings()
+            showToast("成功获取 \(models.count) 个可用模型")
+        } catch {
+            llmModelsError = error.localizedDescription
+        }
+
+        isFetchingModels = false
+    }
+
+    func testLLMConnection() async {
+        guard !isTestingLLM else { return }
+        isTestingLLM = true
+        llmTestResult = nil
+
+        let key = llmAPIKeyInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !key.isEmpty {
+            saveLLMAPIKey(key)
+        }
+
+        let result = await OpenAIClient().testConnection(config: settings.llmConfig, apiKey: key)
+        llmTestResult = result
+        isTestingLLM = false
     }
 
     // MARK: - Settings & Accounts
@@ -691,6 +837,7 @@ final class AppViewModel: ObservableObject {
         } else {
             try? KeychainStore.saveSecret(trimmed, account: Self.llmKeychainAccount)
         }
+        markEngineSettingsDirty()
     }
 
     func upsertIMAPAccount(_ account: IMAPAccountConfig, password: String) {
@@ -767,7 +914,7 @@ final class AppViewModel: ObservableObject {
         defer { isSendingSummaryEmail = false }
 
         let client = SMTPClient(config: account, password: password)
-        let subject = "[MailPulse 邮脉] 今日邮件摘要（\(digest.dateKey)）"
+        let subject = "[MailPulse] 今日邮件摘要（\(digest.dateKey)）"
         let body = buildPlainTextSummaryEmail(digest)
         try await client.sendEmail(to: recipient, subject: subject, body: body)
         showToast("已通过 \(account.emailAddress) 发送今日摘要至 \(recipient)")
@@ -775,18 +922,18 @@ final class AppViewModel: ObservableObject {
 
     private func buildPlainTextSummaryEmail(_ digest: DailyDigest) -> String {
         var lines: [String] = []
-        lines.append("MailPulse 邮脉 · 每日邮件脉搏")
+        lines.append("MailPulse · 每日邮件摘要")
         lines.append("日期：\(digest.dateKey)")
-        lines.append("统计：今日邮件 \(digest.totalEmailsToday) 封 | 未读 \(digest.unreadCount) 封 | 紧急 \(digest.urgentCount) 封 | 日程节点 \(digest.scheduleItems.count) 个")
+        lines.append("统计：今日邮件 \(digest.totalEmailsToday) 封 | 未读 \(digest.unreadCount) 封 | 紧急 \(digest.urgentCount) 封 | 日程节点 \(activeSchedules.count) 个")
         lines.append("")
         lines.append("【核心摘要】")
         lines.append(digest.headline)
         lines.append(digest.overviewSummary)
         lines.append("")
 
-        if !digest.scheduleItems.isEmpty {
+        if !activeSchedules.isEmpty {
             lines.append("【日程时间节点】")
-            for item in digest.scheduleItems.sorted(by: { $0.startDate < $1.startDate }) {
+            for item in activeSchedules {
                 let day = PulseFormatters.relativeDayLabel(for: item.startDate)
                 let time = PulseFormatters.scheduleTimeRange(item)
                 let loc = item.location.map { " | 地点/链接：\($0)" } ?? ""
@@ -811,14 +958,15 @@ final class AppViewModel: ObservableObject {
     private func sendUrgentNotificationIfNeeded(for digest: DailyDigest) {
         guard settings.enableNotifications else { return }
         guard Bundle.main.bundleIdentifier != nil, Bundle.main.bundleURL.pathExtension == "app" else { return }
-        guard digest.urgentCount > 0 || !digest.scheduleItems.isEmpty else { return }
+        let activeCount = digest.scheduleItems.filter { !ignoredScheduleIDs.contains($0.id) }.count
+        guard digest.urgentCount > 0 || activeCount > 0 else { return }
 
         let center = UNUserNotificationCenter.current()
         center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
             guard granted else { return }
             let content = UNMutableNotificationContent()
             content.title = "MailPulse 今日邮件已整理"
-            content.body = "共 \(digest.totalEmailsToday) 封邮件（紧急 \(digest.urgentCount) 封），提取到 \(digest.scheduleItems.count) 个日程节点。"
+            content.body = "共 \(digest.totalEmailsToday) 封邮件（紧急 \(digest.urgentCount) 封），提取到 \(activeCount) 个日程节点。"
             content.sound = .default
             let req = UNNotificationRequest(identifier: "mailpulse-digest-\(digest.dateKey)", content: content, trigger: nil)
             center.add(req)

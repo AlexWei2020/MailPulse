@@ -11,7 +11,7 @@ struct SummaryDashboardView: View {
                     heroCard(digest)
                     kpiGrid(digest)
 
-                    if !digest.scheduleItems.isEmpty {
+                    if !viewModel.activeSchedules.isEmpty {
                         upcomingSchedulesSection
                     }
 
@@ -38,21 +38,10 @@ struct SummaryDashboardView: View {
                         .foregroundStyle(.white.opacity(0.9))
                 }
                 Spacer()
-                HStack(spacing: 8) {
-                    if viewModel.isDemoMode {
-                        Label("示例数据", systemImage: "wand.and.stars")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 4)
-                            .background(.white.opacity(0.20), in: Capsule())
-                            .foregroundStyle(.white)
-                    }
-                    Label(digest.usedLLM ? "LLM 深度增强" : "本地智能规则", systemImage: digest.usedLLM ? "brain.head.profile" : "bolt.fill")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(.white.opacity(0.18), in: Capsule())
-                        .foregroundStyle(.white)
+                HStack(spacing: 6) {
+                    enginePill(title: "摘要", usedLLM: digest.summaryUsedLLM)
+                    enginePill(title: "日程", usedLLM: digest.scheduleUsedLLM)
+                    enginePill(title: "分类", usedLLM: digest.classificationUsedLLM)
                 }
             }
 
@@ -65,11 +54,24 @@ struct SummaryDashboardView: View {
                 .foregroundStyle(.white.opacity(0.92))
                 .lineSpacing(4)
 
+            if let fallbackNote = digest.llmFallbackNote, !fallbackNote.isEmpty {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.yellow)
+                    Text(fallbackNote)
+                        .font(.caption)
+                        .foregroundStyle(.white)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 8))
+            }
+
             HStack(spacing: 12) {
                 Button {
                     viewModel.selectedSection = .schedules
                 } label: {
-                    Label("查看 \(digest.scheduleItems.count) 个日程时间节点", systemImage: "calendar.badge.clock")
+                    Label("查看 \(viewModel.activeSchedules.count) 个日程时间节点", systemImage: "calendar.badge.clock")
                         .font(.callout.weight(.semibold))
                 }
                 .buttonStyle(.borderedProminent)
@@ -104,6 +106,15 @@ struct SummaryDashboardView: View {
         .shadow(color: PulseTheme.indigo.opacity(0.22), radius: 14, y: 6)
     }
 
+    private func enginePill(title: String, usedLLM: Bool) -> some View {
+        Label("\(title)：\(usedLLM ? "大模型" : "本地")", systemImage: usedLLM ? "brain.head.profile" : "bolt.fill")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(.white.opacity(usedLLM ? 0.24 : 0.16), in: Capsule())
+            .foregroundStyle(.white)
+    }
+
     private func kpiGrid(_ digest: DailyDigest) -> some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 4), spacing: 14) {
             kpiCard(
@@ -118,7 +129,7 @@ struct SummaryDashboardView: View {
             kpiCard(
                 title: "待添日程",
                 value: "\(viewModel.unaddedScheduleCount)",
-                subtitle: "共提取 \(digest.scheduleItems.count) 个节点",
+                subtitle: "共显示 \(viewModel.activeSchedules.count) 个节点",
                 icon: "calendar.badge.clock",
                 tint: PulseTheme.indigo
             ) {
@@ -194,7 +205,7 @@ struct SummaryDashboardView: View {
             }
 
             VStack(spacing: 10) {
-                ForEach(Array(viewModel.sortedSchedules.prefix(4))) { item in
+                ForEach(Array(viewModel.activeSchedules.prefix(4))) { item in
                     ScheduleCompactRow(item: item, viewModel: viewModel)
                 }
             }
@@ -285,7 +296,7 @@ struct SummaryDashboardView: View {
             }
 
             VStack(spacing: 6) {
-                Text("欢迎使用 MailPulse 邮脉")
+                Text("欢迎使用 MailPulse")
                     .font(.title2.weight(.bold))
                 Text("自动梳理今日邮件重点，智能提取会议、截止时间与行程节点，并一键写入 macOS 日历。")
                     .font(.body)
@@ -298,7 +309,7 @@ struct SummaryDashboardView: View {
                 Button {
                     Task { await viewModel.syncNow() }
                 } label: {
-                    Label("立即整理今日邮件", systemImage: "arrow.clockwise")
+                    Label("同步邮件", systemImage: "arrow.clockwise")
                         .padding(.horizontal, 6)
                 }
                 .buttonStyle(.borderedProminent)
@@ -306,18 +317,9 @@ struct SummaryDashboardView: View {
                 .controlSize(.large)
 
                 Button {
-                    Task { await viewModel.loadDemoData() }
-                } label: {
-                    Label("载入示例邮件演示", systemImage: "wand.and.stars")
-                        .padding(.horizontal, 6)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-
-                Button {
                     viewModel.selectedSection = .settings
                 } label: {
-                    Label("配置邮箱账号", systemImage: "gearshape")
+                    Label("配置邮箱与智能引擎", systemImage: "gearshape")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
@@ -396,6 +398,15 @@ private struct ScheduleCompactRow: View {
                     .tint(PulseTheme.indigo)
                     .controlSize(.small)
                 }
+
+                Button {
+                    viewModel.ignoreSchedule(item)
+                } label: {
+                    Image(systemName: "eye.slash")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("忽略并移入已隐藏日程")
             }
         }
         .pulseCard(padding: 12, cornerRadius: 12)

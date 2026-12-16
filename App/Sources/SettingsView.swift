@@ -15,7 +15,8 @@ struct SettingsView: View {
                 appleMailSection
                 imapSMTPSection
                 pollingAndCalendarSection
-                llmEnhancementSection
+                llmAPISection
+                engineAllocationSection
             }
             .padding(24)
         }
@@ -185,9 +186,15 @@ struct SettingsView: View {
 
             Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 12) {
                 GridRow {
-                    Text("自动整理频率")
+                    Text("后台常驻运行")
                         .font(.callout)
                         .frame(width: 140, alignment: .leading)
+                    Toggle("后台常驻菜单栏（关闭主窗口或按 ⌘Q 后隐藏到菜单栏继续定时同步）", isOn: $viewModel.keepRunningInMenuBar)
+                }
+
+                GridRow {
+                    Text("自动整理频率")
+                        .font(.callout)
                     Picker("", selection: Binding(
                         get: { viewModel.settings.refreshIntervalMinutes },
                         set: {
@@ -313,27 +320,16 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - 可选 LLM 增强
+    // MARK: - LLM API 配置与连通性测试
 
-    private var llmEnhancementSection: some View {
+    private var llmAPISection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                VStack(alignment: .leading, spacing: 2) {
-                    Label("智能摘要增强（可选 OpenAI 兼容接口）", systemImage: "brain.head.profile")
-                        .font(.headline)
-                    Text("默认使用本地零依赖中文/英文智能规则引擎；开启后将调用兼容 OpenAI Chat Completions 接口进一步润色今日总览与邮件摘要。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Toggle("启用", isOn: Binding(
-                    get: { viewModel.settings.llmConfig.isEnabled },
-                    set: {
-                        viewModel.settings.llmConfig.isEnabled = $0
-                        viewModel.saveSettings()
-                    }
-                ))
-                .toggleStyle(.switch)
+            VStack(alignment: .leading, spacing: 2) {
+                Label("大模型 API 配置（OpenAI 兼容接口）", systemImage: "brain.head.profile")
+                    .font(.headline)
+                Text("支持 OpenAI、DeepSeek、Qwen、Moonshot、Ollama、OneAPI 等任意 `/v1/models` 与 `/v1/chat/completions` 兼容接口；API Key 安全保存在 macOS 钥匙串。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
@@ -346,19 +342,7 @@ struct SettingsView: View {
                         set: {
                             viewModel.settings.llmConfig.baseURL = $0
                             viewModel.saveSettings()
-                        }
-                    ))
-                    .textFieldStyle(.roundedBorder)
-                }
-
-                GridRow {
-                    Text("模型名称")
-                        .font(.callout)
-                    TextField("gpt-4o-mini", text: Binding(
-                        get: { viewModel.settings.llmConfig.model },
-                        set: {
-                            viewModel.settings.llmConfig.model = $0
-                            viewModel.saveSettings()
+                            viewModel.markEngineSettingsDirty()
                         }
                     ))
                     .textFieldStyle(.roundedBorder)
@@ -367,7 +351,7 @@ struct SettingsView: View {
                 GridRow {
                     Text("API Key")
                         .font(.callout)
-                    HStack {
+                    HStack(spacing: 8) {
                         SecureField("sk-...（保存在 macOS 钥匙串）", text: $viewModel.llmAPIKeyInput)
                             .textFieldStyle(.roundedBorder)
                         Button("保存密钥") {
@@ -377,9 +361,212 @@ struct SettingsView: View {
                         .buttonStyle(.bordered)
                     }
                 }
+
+                GridRow {
+                    Text("模型选择")
+                        .font(.callout)
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            if !viewModel.settings.llmConfig.availableModels.isEmpty {
+                                Picker("已获取模型", selection: Binding(
+                                    get: {
+                                        viewModel.settings.llmConfig.availableModels.contains(viewModel.settings.llmConfig.model)
+                                            ? viewModel.settings.llmConfig.model
+                                            : "__custom__"
+                                    },
+                                    set: { newValue in
+                                        if newValue != "__custom__" {
+                                            viewModel.settings.llmConfig.model = newValue
+                                            viewModel.saveSettings()
+                                            viewModel.markEngineSettingsDirty()
+                                        }
+                                    }
+                                )) {
+                                    ForEach(viewModel.settings.llmConfig.availableModels, id: \.self) { modelID in
+                                        Text(modelID).tag(modelID)
+                                    }
+                                    Text("自定义输入...").tag("__custom__")
+                                }
+                                .labelsHidden()
+                                .frame(minWidth: 210)
+                            }
+
+                            TextField("输入或微调模型名称（如 gpt-4o-mini）", text: Binding(
+                                get: { viewModel.settings.llmConfig.model },
+                                set: {
+                                    viewModel.settings.llmConfig.model = $0
+                                    viewModel.saveSettings()
+                                    viewModel.markEngineSettingsDirty()
+                                }
+                            ))
+                            .textFieldStyle(.roundedBorder)
+                        }
+
+                        HStack(spacing: 10) {
+                            Button {
+                                Task { await viewModel.fetchLLMModels() }
+                            } label: {
+                                if viewModel.isFetchingModels {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Label("获取模型列表", systemImage: "arrow.down.circle")
+                                }
+                            }
+                            .buttonStyle(.bordered)
+                            .disabled(viewModel.isFetchingModels || viewModel.settings.llmConfig.baseURL.trimmingCharacters(in: .whitespaces).isEmpty)
+
+                            Button {
+                                Task { await viewModel.testLLMConnection() }
+                            } label: {
+                                if viewModel.isTestingLLM {
+                                    ProgressView().controlSize(.small)
+                                } else {
+                                    Label("测试连通性", systemImage: "bolt.horizontal.circle")
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(PulseTheme.indigo)
+                            .disabled(viewModel.isTestingLLM || viewModel.settings.llmConfig.baseURL.trimmingCharacters(in: .whitespaces).isEmpty)
+
+                            if !viewModel.settings.llmConfig.availableModels.isEmpty {
+                                Text("已缓存 \(viewModel.settings.llmConfig.availableModels.count) 个模型")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+
+                        if let err = viewModel.llmModelsError {
+                            Text("获取模型失败：\(err)")
+                                .font(.caption)
+                                .foregroundStyle(PulseTheme.coral)
+                        }
+                    }
+                }
+            }
+
+            if let result = viewModel.llmTestResult {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: result.isSuccess ? "checkmark.circle.fill" : "xmark.circle.fill")
+                        .foregroundStyle(result.isSuccess ? PulseTheme.emerald : PulseTheme.coral)
+                        .font(.title3)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 8) {
+                            Text(result.isSuccess ? "LLM 接口连通成功" : "LLM 接口连通失败")
+                                .font(.callout.weight(.semibold))
+                                .foregroundStyle(result.isSuccess ? PulseTheme.emerald : PulseTheme.coral)
+                            Text("模型：\(result.modelUsed)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text("耗时 \(result.latencyMs) ms")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Text(result.detail)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                }
+                .padding(12)
+                .background(
+                    (result.isSuccess ? PulseTheme.emerald : PulseTheme.coral).opacity(0.09),
+                    in: RoundedRectangle(cornerRadius: 10)
+                )
             }
         }
         .pulseCard(padding: 18, cornerRadius: 14)
+    }
+
+    // MARK: - 智能引擎分配
+
+    private var engineAllocationSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("智能引擎分配", systemImage: "cpu")
+                        .font(.headline)
+                    Text("可为「每日摘要」「日程提取」「重要度与分类」分别选择本地智能引擎或上方配置的大模型 API；若大模型暂时不可用，将自动安全回退到本地引擎。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                if viewModel.digest != nil {
+                    Button {
+                        Task { await viewModel.reprocessDigest() }
+                    } label: {
+                        if viewModel.isReprocessing {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Label("立即使用当前引擎重新整理", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(PulseTheme.indigo)
+                    .disabled(viewModel.isReprocessing || viewModel.isSyncing)
+                }
+            }
+
+            Grid(alignment: .leading, horizontalSpacing: 20, verticalSpacing: 12) {
+                GridRow {
+                    Text("每日摘要与邮件总结")
+                        .font(.callout)
+                        .frame(width: 150, alignment: .leading)
+                    enginePicker(selection: Binding(
+                        get: { viewModel.settings.summaryEngine },
+                        set: { newValue in
+                            viewModel.settings.summaryEngine = newValue
+                            syncLegacyLLMFlag()
+                            viewModel.saveSettings()
+                            viewModel.markEngineSettingsDirty()
+                        }
+                    ))
+                }
+
+                GridRow {
+                    Text("日程时间节点提取")
+                        .font(.callout)
+                    enginePicker(selection: Binding(
+                        get: { viewModel.settings.scheduleEngine },
+                        set: { newValue in
+                            viewModel.settings.scheduleEngine = newValue
+                            syncLegacyLLMFlag()
+                            viewModel.saveSettings()
+                            viewModel.markEngineSettingsDirty()
+                        }
+                    ))
+                }
+
+                GridRow {
+                    Text("重要度与邮件分类")
+                        .font(.callout)
+                    enginePicker(selection: Binding(
+                        get: { viewModel.settings.classificationEngine },
+                        set: { newValue in
+                            viewModel.settings.classificationEngine = newValue
+                            syncLegacyLLMFlag()
+                            viewModel.saveSettings()
+                            viewModel.markEngineSettingsDirty()
+                        }
+                    ))
+                }
+            }
+        }
+        .pulseCard(padding: 18, cornerRadius: 14)
+    }
+
+    private func enginePicker(selection: Binding<AnalysisEngineChoice>) -> some View {
+        Picker("", selection: selection) {
+            ForEach(AnalysisEngineChoice.allCases) { choice in
+                Text(choice.displayName).tag(choice)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(width: 280)
+    }
+
+    private func syncLegacyLLMFlag() {
+        viewModel.settings.llmConfig.isEnabled = viewModel.settings.usesAnyLLMEngine
     }
 }
 
@@ -466,7 +653,6 @@ struct IMAPAccountSheet: View {
                     .toggleStyle(.switch)
             }
 
-            // One-click presets
             VStack(alignment: .leading, spacing: 6) {
                 Text("常用邮箱服务商预设（点击自动填入端口与协议）")
                     .font(.caption.weight(.semibold))

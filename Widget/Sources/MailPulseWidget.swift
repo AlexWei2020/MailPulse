@@ -13,13 +13,13 @@ struct MailPulseTimelineProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (MailPulseTimelineEntry) -> Void) {
-        let snapshot = SharedSnapshotStore.load() ?? .placeholder
+        let snapshot = SharedSnapshotStore.load() ?? .empty
         completion(MailPulseTimelineEntry(date: Date(), snapshot: snapshot))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<MailPulseTimelineEntry>) -> Void) {
         let now = Date()
-        let snapshot = SharedSnapshotStore.load() ?? .placeholder
+        let snapshot = SharedSnapshotStore.load() ?? .empty
         let entry = MailPulseTimelineEntry(date: now, snapshot: snapshot)
         let nextUpdate = Calendar.current.date(byAdding: .minute, value: 15, to: now)
             ?? now.addingTimeInterval(900)
@@ -73,13 +73,6 @@ private struct SmallWidgetView: View {
                 Text("MailPulse")
                     .font(.system(size: 12, weight: .bold))
                 Spacer()
-                if snapshot.isSampleData {
-                    Text("示例")
-                        .font(.system(size: 9, weight: .medium))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 2)
-                        .background(Color.secondary.opacity(0.15), in: Capsule())
-                }
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -144,13 +137,6 @@ private struct MediumWidgetView: View {
                         .foregroundStyle(.indigo)
                     Text("MailPulse")
                         .font(.system(size: 13, weight: .bold))
-                    if snapshot.isSampleData {
-                        Text("示例")
-                            .font(.system(size: 9, weight: .medium))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 1)
-                            .background(Color.secondary.opacity(0.15), in: Capsule())
-                    }
                 }
 
                 Text(snapshot.headline)

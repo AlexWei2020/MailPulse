@@ -2,7 +2,15 @@ import SwiftUI
 import MailPulseCore
 
 struct ScheduleTimelineView: View {
+    enum FolderTab: String, CaseIterable, Identifiable {
+        case active
+        case hidden
+
+        var id: String { rawValue }
+    }
+
     @ObservedObject var viewModel: AppViewModel
+    @State private var selectedFolder: FolderTab = .active
     @State private var showOnlyUnadded = false
 
     private struct DayGroup: Identifiable {
@@ -12,9 +20,9 @@ struct ScheduleTimelineView: View {
         let items: [ScheduleItem]
     }
 
-    private var groupedDays: [DayGroup] {
+    private var groupedActiveDays: [DayGroup] {
         let cal = Calendar.current
-        let source = viewModel.sortedSchedules.filter { item in
+        let source = viewModel.activeSchedules.filter { item in
             showOnlyUnadded ? !viewModel.isScheduleAdded(item) : true
         }
 
@@ -50,13 +58,15 @@ struct ScheduleTimelineView: View {
             headerBar
             Divider()
 
-            if groupedDays.isEmpty {
+            if selectedFolder == .hidden {
+                hiddenSchedulesView
+            } else if groupedActiveDays.isEmpty {
                 emptyScheduleView
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(alignment: .leading, spacing: 22) {
-                            ForEach(groupedDays) { group in
+                            ForEach(groupedActiveDays) { group in
                                 VStack(alignment: .leading, spacing: 10) {
                                     HStack(spacing: 8) {
                                         Text(group.title)
@@ -84,6 +94,7 @@ struct ScheduleTimelineView: View {
                     }
                     .onChange(of: viewModel.highlightedScheduleID) { _, targetID in
                         if let targetID {
+                            selectedFolder = .active
                             withAnimation(.easeInOut(duration: 0.3)) {
                                 proxy.scrollTo(targetID, anchor: .center)
                             }
@@ -91,6 +102,7 @@ struct ScheduleTimelineView: View {
                     }
                     .onAppear {
                         if let targetID = viewModel.highlightedScheduleID {
+                            selectedFolder = .active
                             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                                 withAnimation(.easeInOut(duration: 0.3)) {
                                     proxy.scrollTo(targetID, anchor: .center)
@@ -106,33 +118,108 @@ struct ScheduleTimelineView: View {
 
     private var headerBar: some View {
         HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("邮件提取的日程时间节点")
-                    .font(.headline)
-                Text("按时间顺序排列，支持先编辑确认再写入 macOS 日历，或一键全部加入")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            Picker("日程文件夹", selection: $selectedFolder) {
+                Text("日程节点 (\(viewModel.activeSchedules.count))").tag(FolderTab.active)
+                Text("已隐藏日程 (\(viewModel.ignoredSchedules.count))").tag(FolderTab.hidden)
             }
+            .pickerStyle(.segmented)
+            .frame(width: 280)
 
             Spacer()
 
-            Toggle("仅看未加入日历", isOn: $showOnlyUnadded)
-                .toggleStyle(.switch)
-                .controlSize(.small)
+            if selectedFolder == .active {
+                Toggle("仅看未加入日历", isOn: $showOnlyUnadded)
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
 
-            if viewModel.calendarAuthStatus != .authorized {
-                Button {
-                    Task { _ = await viewModel.requestCalendarAccess() }
-                } label: {
-                    Label("授权日历权限", systemImage: "lock.open")
+                if viewModel.calendarAuthStatus != .authorized {
+                    Button {
+                        Task { _ = await viewModel.requestCalendarAccess() }
+                    } label: {
+                        Label("授权日历权限", systemImage: "lock.open")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
-                .buttonStyle(.bordered)
+            } else if !viewModel.ignoredSchedules.isEmpty {
+                Button {
+                    viewModel.restoreAllIgnoredSchedules()
+                } label: {
+                    Label("全部恢复", systemImage: "arrow.uturn.backward")
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(PulseTheme.indigo)
                 .controlSize(.small)
             }
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 12)
         .background(Color(nsColor: .controlBackgroundColor).opacity(0.6))
+    }
+
+    @ViewBuilder
+    private var hiddenSchedulesView: some View {
+        if viewModel.ignoredSchedules.isEmpty {
+            VStack(spacing: 12) {
+                Image(systemName: "eye.slash")
+                    .font(.system(size: 38))
+                    .foregroundStyle(.secondary)
+                Text("暂无已隐藏日程")
+                    .font(.title3.weight(.semibold))
+                Text("点击任意日程节点右侧的「忽略」按钮，即可将其收入此文件夹（不再在桌面组件与日程列表显示），随时可恢复。")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 440)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                    ForEach(viewModel.ignoredSchedules) { item in
+                        HStack(alignment: .center, spacing: 14) {
+                            VStack(spacing: 2) {
+                                Text(PulseFormatters.monthDay.string(from: item.startDate))
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                                Text(item.isAllDay ? "全天" : PulseFormatters.timeOnly.string(from: item.startDate))
+                                    .font(.system(.callout, design: .rounded).weight(.bold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .frame(width: 72)
+                            .padding(.vertical, 8)
+                            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack(spacing: 8) {
+                                    Text(item.title)
+                                        .font(.callout.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                    PriorityBadge(priority: item.priority)
+                                }
+                                Text("\(item.sourceSender) · \(item.sourceEmailSubject)")
+                                    .font(.caption)
+                                    .foregroundStyle(.tertiary)
+                                    .lineLimit(1)
+                            }
+
+                            Spacer()
+
+                            Button {
+                                viewModel.restoreSchedule(item)
+                            } label: {
+                                Label("恢复显示", systemImage: "arrow.uturn.backward")
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                        .pulseCard(padding: 13, cornerRadius: 12)
+                        .opacity(0.86)
+                    }
+                }
+                .padding(24)
+            }
+        }
     }
 
     private var emptyScheduleView: some View {
@@ -143,8 +230,8 @@ struct ScheduleTimelineView: View {
             Text(showOnlyUnadded ? "没有待添加的日程节点" : "暂未发现日程时间节点")
                 .font(.title3.weight(.semibold))
             Text(showOnlyUnadded
-                 ? "当前所有提取到的日程均已加入 macOS 日历。"
-                 : "点击右上角「立即整理」同步今日邮件，或点击「示例演示」体验智能时间提取。")
+                 ? "当前所有可见日程均已加入 macOS 日历。"
+                 : "点击右上角「同步邮件」拉取今日邮件，或点击「重新整理」切换智能引擎分析正文时间节点。")
                 .font(.callout)
                 .foregroundStyle(.secondary)
         }
@@ -161,7 +248,6 @@ private struct ScheduleTimelineRow: View {
         let addedRecord = viewModel.addedCalendarRecord(for: item)
 
         HStack(alignment: .top, spacing: 16) {
-            // Time badge column
             VStack(spacing: 3) {
                 Text(PulseFormatters.monthDay.string(from: item.startDate))
                     .font(.caption2.weight(.semibold))
@@ -178,7 +264,6 @@ private struct ScheduleTimelineRow: View {
             .padding(.vertical, 10)
             .background(PulseTheme.indigo.opacity(0.08), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
 
-            // Main content
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 8) {
                     Text(item.title)
@@ -237,7 +322,6 @@ private struct ScheduleTimelineRow: View {
                 }
             }
 
-            // Action column
             VStack(alignment: .trailing, spacing: 8) {
                 if let record = addedRecord {
                     Label("已加入日历", systemImage: "checkmark.circle.fill")
@@ -263,6 +347,14 @@ private struct ScheduleTimelineRow: View {
                         }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
+
+                        Button {
+                            viewModel.ignoreSchedule(item)
+                        } label: {
+                            Label("忽略", systemImage: "eye.slash")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                     }
                 } else {
                     Button {
@@ -275,11 +367,21 @@ private struct ScheduleTimelineRow: View {
                     .tint(PulseTheme.indigo)
                     .controlSize(.regular)
 
-                    Button("编辑后添加") {
-                        viewModel.editingSchedule = item
+                    HStack(spacing: 6) {
+                        Button("编辑后添加") {
+                            viewModel.editingSchedule = item
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+
+                        Button {
+                            viewModel.ignoreSchedule(item)
+                        } label: {
+                            Label("忽略", systemImage: "eye.slash")
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                 }
             }
         }

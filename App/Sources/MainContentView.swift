@@ -14,8 +14,7 @@ struct MainContentView: View {
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.selectedSection == .schedules,
-                   let digest = viewModel.digest,
-                   !digest.scheduleItems.isEmpty {
+                   !viewModel.activeSchedules.isEmpty {
                     Button {
                         Task { await viewModel.addAllSchedulesToCalendar() }
                     } label: {
@@ -39,11 +38,18 @@ struct MainContentView: View {
                 }
 
                 Button {
-                    Task { await viewModel.loadDemoData() }
+                    Task { await viewModel.reprocessDigest() }
                 } label: {
-                    Label(viewModel.isDemoMode ? "刷新示例" : "示例演示", systemImage: "wand.and.stars")
+                    if viewModel.isReprocessing {
+                        ProgressView()
+                            .controlSize(.small)
+                            .padding(.horizontal, 4)
+                    } else {
+                        Label("重新整理", systemImage: "arrow.triangle.2.circlepath")
+                    }
                 }
-                .help("载入中文/英文工作与学术示例邮件演示")
+                .disabled(viewModel.isSyncing || viewModel.isReprocessing)
+                .help("使用当前本地/大模型引擎配置重新整理已同步的邮件（⌘⇧R）")
 
                 Button {
                     Task { await viewModel.syncNow() }
@@ -53,12 +59,13 @@ struct MainContentView: View {
                             .controlSize(.small)
                             .padding(.horizontal, 4)
                     } else {
-                        Label("立即整理", systemImage: "arrow.clockwise")
+                        Label("同步邮件", systemImage: "arrow.clockwise")
                     }
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(PulseTheme.indigo)
-                .disabled(viewModel.isSyncing)
+                .disabled(viewModel.isSyncing || viewModel.isReprocessing)
+                .help("从 Apple Mail 与 IMAP 邮箱拉取最新今日邮件（⌘R）")
             }
         }
         .sheet(item: $viewModel.editingSchedule) { item in
@@ -118,11 +125,11 @@ struct MainContentView: View {
                             .foregroundStyle(.white)
                     }
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("MailPulse 邮脉")
+                        Text("MailPulse")
                             .font(.headline)
-                        Text(viewModel.isDemoMode ? "示例演示模式" : "每日邮件脉搏")
+                        Text("每日邮件智能脉搏")
                             .font(.caption)
-                            .foregroundStyle(viewModel.isDemoMode ? PulseTheme.amber : .secondary)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -132,7 +139,7 @@ struct MainContentView: View {
             .padding(.bottom, 6)
         }
         .safeAreaInset(edge: .bottom) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 Divider()
                 if !viewModel.sourceStatuses.isEmpty {
                     ForEach(viewModel.sourceStatuses) { status in
@@ -158,6 +165,15 @@ struct MainContentView: View {
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
+
+                Divider()
+
+                Toggle(isOn: $viewModel.keepRunningInMenuBar) {
+                    Label("后台常驻菜单栏", systemImage: "menubar.rectangle")
+                        .font(.caption.weight(.medium))
+                }
+                .toggleStyle(.switch)
+                .controlSize(.mini)
             }
             .padding(12)
         }
@@ -166,22 +182,24 @@ struct MainContentView: View {
     @ViewBuilder
     private var detailContainer: some View {
         VStack(spacing: 0) {
-            if viewModel.isDemoMode {
+            if viewModel.engineSettingsDirty, viewModel.digest != nil {
                 HStack(spacing: 10) {
                     Image(systemName: "sparkles")
-                        .foregroundStyle(PulseTheme.amber)
-                    Text("当前正在展示「示例邮件演示」数据，日程加日历等操作均可用，点击右侧可随时切换回真实邮箱同步。")
-                        .font(.caption)
+                        .foregroundStyle(PulseTheme.indigo)
+                    Text("智能引擎设置已更改，点击「重新整理」立即应用新配置。")
+                        .font(.caption.weight(.medium))
                     Spacer()
-                    Button("同步真实邮箱") {
-                        Task { await viewModel.syncNow() }
+                    Button("重新整理") {
+                        Task { await viewModel.reprocessDigest() }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.borderedProminent)
+                    .tint(PulseTheme.indigo)
                     .controlSize(.small)
+                    .disabled(viewModel.isReprocessing || viewModel.isSyncing)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(PulseTheme.amber.opacity(0.12))
+                .background(PulseTheme.indigo.opacity(0.10))
                 Divider()
             }
 

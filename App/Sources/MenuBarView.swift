@@ -7,41 +7,31 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            // Header
             HStack {
                 HStack(spacing: 8) {
                     Image(systemName: "envelope.badge.fill")
                         .foregroundStyle(PulseTheme.indigo)
                         .font(.title3)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("MailPulse 邮脉")
+                        Text("MailPulse")
                             .font(.headline)
                         if let lastSync = viewModel.lastSyncDate {
                             Text("更新于 \(PulseFormatters.timeOnly.string(from: lastSync))")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         } else {
-                            Text("尚未整理今日邮件")
+                            Text("尚未同步今日邮件")
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
                     }
                 }
                 Spacer()
-                if viewModel.isDemoMode {
-                    Text("示例")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(PulseTheme.amber.opacity(0.18), in: Capsule())
-                        .foregroundStyle(PulseTheme.amber)
-                }
             }
 
             Divider()
 
             if let digest = viewModel.digest {
-                // Top summary + mini KPIs
                 VStack(alignment: .leading, spacing: 6) {
                     Text(digest.headline)
                         .font(.callout.weight(.semibold))
@@ -51,7 +41,7 @@ struct MenuBarView: View {
                         Label("今日 \(digest.totalEmailsToday) 封", systemImage: "envelope")
                         Label("紧急 \(digest.urgentCount)", systemImage: "exclamationmark.circle")
                             .foregroundStyle(digest.urgentCount > 0 ? PulseTheme.coral : .secondary)
-                        Label("日程 \(digest.scheduleItems.count)", systemImage: "calendar")
+                        Label("日程 \(viewModel.activeSchedules.count)", systemImage: "calendar")
                             .foregroundStyle(PulseTheme.indigo)
                     }
                     .font(.caption2)
@@ -61,13 +51,12 @@ struct MenuBarView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(PulseTheme.indigo.opacity(0.07), in: RoundedRectangle(cornerRadius: 10))
 
-                // Next 3 schedule nodes
                 VStack(alignment: .leading, spacing: 6) {
                     Text("近期日程节点")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
 
-                    let topSchedules = Array(viewModel.sortedSchedules.prefix(3))
+                    let topSchedules = Array(viewModel.activeSchedules.prefix(3))
                     if topSchedules.isEmpty {
                         Text("今日邮件中暂未检测到日程节点")
                             .font(.caption)
@@ -109,7 +98,7 @@ struct MenuBarView: View {
                 }
             } else {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("点击「立即整理」获取今日邮件摘要与日程时间节点。")
+                    Text("点击「同步邮件」获取今日邮件摘要与日程时间节点。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -118,20 +107,33 @@ struct MenuBarView: View {
 
             Divider()
 
-            HStack {
+            Toggle(isOn: $viewModel.keepRunningInMenuBar) {
+                Label("后台常驻菜单栏", systemImage: "menubar.rectangle")
+                    .font(.caption.weight(.medium))
+            }
+            .toggleStyle(.switch)
+            .controlSize(.mini)
+
+            HStack(spacing: 8) {
                 Button {
                     Task { await viewModel.syncNow() }
                 } label: {
                     if viewModel.isSyncing {
                         ProgressView().controlSize(.small)
                     } else {
-                        Label("立即整理", systemImage: "arrow.clockwise")
+                        Label("同步邮件", systemImage: "arrow.clockwise")
                     }
                 }
                 .buttonStyle(.bordered)
-                .disabled(viewModel.isSyncing)
+                .disabled(viewModel.isSyncing || viewModel.isReprocessing)
 
                 Spacer()
+
+                Button("彻底退出") {
+                    viewModel.quitCompletely()
+                }
+                .buttonStyle(.bordered)
+                .foregroundStyle(PulseTheme.coral)
 
                 Button {
                     onOpenMainWindow()
@@ -143,6 +145,6 @@ struct MenuBarView: View {
             }
         }
         .padding(14)
-        .frame(width: 360)
+        .frame(width: 375)
     }
 }
