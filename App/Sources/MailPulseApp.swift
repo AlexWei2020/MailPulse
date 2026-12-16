@@ -3,22 +3,26 @@ import AppKit
 import MailPulseCore
 
 @MainActor
-final class MenuBarPresenceState: ObservableObject {
-    @Published var isInserted: Bool
-
-    init(isInserted: Bool = DigestStore.shared.loadSettings().keepRunningInMenuBar) {
-        self.isInserted = isInserted
-    }
-}
-
-@MainActor
 final class MailPulseAppDelegate: NSObject, NSApplicationDelegate {
     weak var viewModel: AppViewModel?
     private var windowCloseObserver: NSObjectProtocol?
+    private var statusItem: NSStatusItem?
+    private var popover: NSPopover?
 
     func attach(viewModel: AppViewModel) {
-        guard self.viewModel !== viewModel else { return }
-        self.viewModel = viewModel
+        if self.viewModel !== viewModel {
+            self.viewModel = viewModel
+            setupStatusItemIfNeeded(viewModel: viewModel)
+        }
+
+        statusItem?.isVisible = viewModel.keepRunningInMenuBar
+
+        viewModel.onKeepRunningInMenuBarChanged = { [weak self] enabled in
+            self?.statusItem?.isVisible = enabled
+            if !enabled {
+                self?.popover?.performClose(nil)
+            }
+        }
 
         if windowCloseObserver == nil {
             windowCloseObserver = NotificationCenter.default.addObserver(
@@ -34,9 +38,46 @@ final class MailPulseAppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func setupStatusItemIfNeeded(viewModel: AppViewModel) {
+        guard statusItem == nil else { return }
+
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = item.button {
+            let image = NSImage(systemSymbolName: "envelope.badge", accessibilityDescription: "MailPulse")
+            image?.isTemplate = true
+            button.image = image
+            button.toolTip = "MailPulse"
+            button.target = self
+            button.action = #selector(togglePopover(_:))
+        }
+        item.isVisible = viewModel.keepRunningInMenuBar
+        self.statusItem = item
+
+        let pop = NSPopover()
+        pop.behavior = .transient
+        pop.animates = true
+        pop.contentViewController = NSHostingController(
+            rootView: MenuBarView(viewModel: viewModel) { [weak self] in
+                self?.popover?.performClose(nil)
+            }
+        )
+        self.popover = pop
+    }
+
+    @objc private func togglePopover(_ sender: AnyObject?) {
+        guard let pop = popover, let button = statusItem?.button else { return }
+        if pop.isShown {
+            pop.performClose(sender)
+        } else {
+            pop.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            pop.contentViewController?.view.window?.makeKey()
+        }
+    }
+
     private func handleWindowWillClose(_ window: NSWindow) {
         guard let viewModel else { return }
         guard Self.isMainAppWindow(window) else { return }
+        window.isReleasedWhenClosed = false
         guard viewModel.keepRunningInMenuBar, !viewModel.allowForceQuit else { return }
 
         let otherVisibleMainWindows = NSApp.windows.contains { candidate in
@@ -65,7 +106,8 @@ final class MailPulseAppDelegate: NSObject, NSApplicationDelegate {
                 return .terminateNow
             }
             for window in sender.windows where Self.isMainAppWindow(window) {
-                window.close()
+                window.isReleasedWhenClosed = false
+                window.orderOut(nil)
             }
             NSApp.setActivationPolicy(.accessory)
             return .terminateCancel
@@ -85,7 +127,7 @@ final class MailPulseAppDelegate: NSObject, NSApplicationDelegate {
         if window.level != .normal { return false }
         if window is NSPanel { return false }
         let className = NSStringFromClass(type(of: window))
-        if className.contains("MenuBarExtra") || className.contains("StatusBar") {
+        if className.contains("StatusBar") || className.contains("Popover") {
             return false
         }
         return window.canBecomeMain
@@ -96,7 +138,6 @@ final class MailPulseAppDelegate: NSObject, NSApplicationDelegate {
 struct MailPulseApp: App {
     @NSApplicationDelegateAdaptor(MailPulseAppDelegate.self) private var appDelegate
     @StateObject private var viewModel = AppViewModel()
-    @StateObject private var menuBarState = MenuBarPresenceState()
 
     var body: some Scene {
         WindowGroup("MailPulse", id: "main") {
@@ -104,7 +145,6 @@ struct MailPulseApp: App {
                 .frame(minWidth: 960, minHeight: 640)
                 .task {
                     appDelegate.attach(viewModel: viewModel)
-                    viewModel.attachMenuBarState(menuBarState)
                 }
         }
         .defaultSize(width: 1120, height: 740)
@@ -123,14 +163,5 @@ struct MailPulseApp: App {
                 .keyboardShortcut("r", modifiers: [.command, .shift])
             }
         }
-
-        MenuBarExtra("MailPulse", systemImage: "envelope.badge", isInserted: $menuBarState.isInserted) {
-            MenuBarView(viewModel: viewModel)
-                .task {
-                    appDelegate.attach(viewModel: viewModel)
-                    viewModel.attachMenuBarState(menuBarState)
-                }
-        }
-        .menuBarExtraStyle(.window)
     }
 }

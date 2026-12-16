@@ -102,7 +102,7 @@ final class AppViewModel: ObservableObject {
         didSet {
             guard keepRunningInMenuBar != oldValue else { return }
             settings.keepRunningInMenuBar = keepRunningInMenuBar
-            menuBarState?.isInserted = keepRunningInMenuBar
+            onKeepRunningInMenuBarChanged?(keepRunningInMenuBar)
             saveSettings()
             if keepRunningInMenuBar {
                 showToast("已开启后台常驻菜单栏，关闭窗口后将继续在后台同步")
@@ -120,7 +120,7 @@ final class AppViewModel: ObservableObject {
 
     var allowForceQuit: Bool = false
     var openMainWindowHandler: (() -> Void)?
-    private weak var menuBarState: MenuBarPresenceState?
+    var onKeepRunningInMenuBarChanged: ((Bool) -> Void)?
 
     private var pollingTask: Task<Void, Never>?
     private var toastDismissTask: Task<Void, Never>?
@@ -149,20 +149,14 @@ final class AppViewModel: ObservableObject {
 
     // MARK: - Window & App Lifecycle
 
-    func attachMenuBarState(_ state: MenuBarPresenceState) {
-        self.menuBarState = state
-        if state.isInserted != keepRunningInMenuBar {
-            state.isInserted = keepRunningInMenuBar
-        }
-    }
-
     func requestOpenMainWindow() {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
-        if let handler = openMainWindowHandler {
-            handler()
-        } else if let existing = NSApp.windows.first(where: { MailPulseAppDelegate.isMainAppWindow($0) }) {
+        if let existing = NSApp.windows.first(where: { MailPulseAppDelegate.isMainAppWindow($0) }) {
+            existing.isReleasedWhenClosed = false
             existing.makeKeyAndOrderFront(nil)
+        } else if let handler = openMainWindowHandler {
+            handler()
         }
     }
 
