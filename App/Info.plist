@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>zh_CN</string>
+	<key>CFBundleDisplayName</key>
+	<string>MailPulse</string>
+	<key>CFBundleExecutable</key>
+	<string>MailPulse</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.alexwei.mailpulse</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>MailPulse</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>1.0.0</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>com.alexwei.mailpulse.url</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>mailpulse</string>
+			</array>
+		</dict>
+	</array>
+	<key>CFBundleVersion</key>
+	<string>1</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.productivity</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>MailPulse 需要通过自动化权限读取 macOS 自带「邮件」App 中今日收到的邮件，以便为您生成每日摘要并提取日程时间节点。</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>MailPulse 需要访问您的 macOS 日历，以便将邮件中提取的会议、截止时间与行程一键添加到指定日历并设置提醒。</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>MailPulse 需要访问您的 macOS 日历，以便将邮件中提取的日程节点添加到您的日历。</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+</dict>
+</plist>
