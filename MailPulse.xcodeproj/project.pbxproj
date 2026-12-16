@@ -52,8 +52,6 @@
 		8E8E9BA203999C12E478B9E1 /* Network.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A50D05EC6EBF10A12E1136AF /* Network.framework */; };
 		6777F060B6097EDC13AF9096 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 89A1CA389F3C0A7ABA23A685 /* Security.framework */; };
 		75476BF909989624A1252E0F /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0708A9ECC7E43FA041B86D09 /* UserNotifications.framework */; };
-		521AB04DF9A72FD61538F3A1 /* LocalAuthentication.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DB2D1915706C3462B342197 /* LocalAuthentication.framework */; };
-		A39C77B00940CC8E6D31DC34 /* LocalAuthentication.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DB2D1915706C3462B342197 /* LocalAuthentication.framework */; };
 		AE3FF43AA6A39BC1A16A1429 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 3A455923F263CD6FB87D0543 /* AppKit.framework */; };
 /* End PBXBuildFile section */
 
@@ -143,7 +141,6 @@
 		A50D05EC6EBF10A12E1136AF /* Network.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Network.framework; path = System/Library/Frameworks/Network.framework; sourceTree = SDKROOT; };
 		89A1CA389F3C0A7ABA23A685 /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
 		0708A9ECC7E43FA041B86D09 /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
-		5DB2D1915706C3462B342197 /* LocalAuthentication.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = LocalAuthentication.framework; path = System/Library/Frameworks/LocalAuthentication.framework; sourceTree = SDKROOT; };
 		3A455923F263CD6FB87D0543 /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
@@ -162,7 +159,6 @@
 				A55A1637CB46CEEFFE8E640D,
 				CD6264C8D8EE535766149AE5,
 				32E8E56C58E137502B2C85C2,
-				A39C77B00940CC8E6D31DC34,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -177,7 +173,6 @@
 				8E8E9BA203999C12E478B9E1,
 				6777F060B6097EDC13AF9096,
 				75476BF909989624A1252E0F,
-				521AB04DF9A72FD61538F3A1,
 				AE3FF43AA6A39BC1A16A1429,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -288,7 +283,6 @@
 				A50D05EC6EBF10A12E1136AF /* Network.framework */,
 				89A1CA389F3C0A7ABA23A685 /* Security.framework */,
 				0708A9ECC7E43FA041B86D09 /* UserNotifications.framework */,
-				5DB2D1915706C3462B342197 /* LocalAuthentication.framework */,
 				3A455923F263CD6FB87D0543 /* AppKit.framework */,
 			);
 			name = Frameworks;

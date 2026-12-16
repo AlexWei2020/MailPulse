@@ -3,7 +3,7 @@ import MailPulseCore
 
 struct MenuBarView: View {
     @ObservedObject var viewModel: AppViewModel
-    let onOpenMainWindow: () -> Void
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -136,7 +136,13 @@ struct MenuBarView: View {
                 .foregroundStyle(PulseTheme.coral)
 
                 Button {
-                    onOpenMainWindow()
+                    NSApp.setActivationPolicy(.regular)
+                    NSApp.activate(ignoringOtherApps: true)
+                    if let existing = NSApp.windows.first(where: { MailPulseAppDelegate.isMainAppWindow($0) }) {
+                        existing.makeKeyAndOrderFront(nil)
+                    } else {
+                        openWindow(id: "main")
+                    }
                 } label: {
                     Label("打开主窗口", systemImage: "macwindow")
                 }
@@ -146,5 +152,16 @@ struct MenuBarView: View {
         }
         .padding(14)
         .frame(width: 375)
+        .task {
+            viewModel.openMainWindowHandler = { [openWindow] in
+                NSApp.setActivationPolicy(.regular)
+                NSApp.activate(ignoringOtherApps: true)
+                if let existing = NSApp.windows.first(where: { MailPulseAppDelegate.isMainAppWindow($0) }) {
+                    existing.makeKeyAndOrderFront(nil)
+                } else {
+                    openWindow(id: "main")
+                }
+            }
+        }
     }
 }

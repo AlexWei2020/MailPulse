@@ -104,7 +104,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Label("方式 2：IMAP / SMTP 通用协议", systemImage: "server.rack")
                         .font(.headline)
-                    Text("支持 QQ 邮箱、163/126、Gmail、Outlook、iCloud、腾讯企业邮及任意标准 IMAP/SMTP 邮箱（密码安全存储于 macOS 钥匙串）。")
+                    Text("支持 QQ 邮箱、163/126、Gmail、Outlook、iCloud、腾讯企业邮及任意标准 IMAP/SMTP 邮箱（密码安全存储于本地受保护存储）。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -327,7 +327,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Label("大模型 API 配置（OpenAI 兼容接口）", systemImage: "brain.head.profile")
                     .font(.headline)
-                Text("支持 OpenAI、DeepSeek、Qwen、Moonshot、Ollama、OneAPI 等任意 `/v1/models` 与 `/v1/chat/completions` 兼容接口；API Key 安全保存在 macOS 钥匙串。")
+                Text("支持 OpenAI、DeepSeek、Qwen、Moonshot、Ollama、OneAPI 等任意 `/v1/models` 与 `/v1/chat/completions` 兼容接口；API Key 安全保存在本地受保护存储。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -352,11 +352,11 @@ struct SettingsView: View {
                     Text("API Key")
                         .font(.callout)
                     HStack(spacing: 8) {
-                        SecureField("sk-...（保存在 macOS 钥匙串）", text: $viewModel.llmAPIKeyInput)
+                        SecureField("sk-...（保存在本地受保护存储）", text: $viewModel.llmAPIKeyInput)
                             .textFieldStyle(.roundedBorder)
                         Button("保存密钥") {
                             viewModel.saveLLMAPIKey(viewModel.llmAPIKeyInput)
-                            viewModel.showToast("LLM API Key 已安全保存至钥匙串")
+                            viewModel.showToast("LLM API Key 已安全保存至本地受保护存储")
                         }
                         .buttonStyle(.bordered)
                     }
@@ -685,7 +685,7 @@ struct IMAPAccountSheet: View {
                             }
                         }
                     TextField("登录用户名（通常与邮箱地址相同）", text: $username)
-                    SecureField("密码或专用授权码（存储于钥匙串）", text: $password)
+                    SecureField("密码或专用授权码（存储于本地受保护存储）", text: $password)
                 }
 
                 Section("IMAP 接收服务器") {

@@ -3,6 +3,7 @@ import MailPulseCore
 
 struct MainContentView: View {
     @ObservedObject var viewModel: AppViewModel
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         NavigationSplitView {
@@ -11,6 +12,21 @@ struct MainContentView: View {
             detailContainer
         }
         .navigationSplitViewStyle(.balanced)
+        .task {
+            viewModel.openMainWindowHandler = { [openWindow] in
+                NSApp.setActivationPolicy(.regular)
+                NSApp.activate(ignoringOtherApps: true)
+                if let existing = NSApp.windows.first(where: { MailPulseAppDelegate.isMainAppWindow($0) }) {
+                    existing.makeKeyAndOrderFront(nil)
+                } else {
+                    openWindow(id: "main")
+                }
+            }
+        }
+        .onOpenURL { url in
+            viewModel.requestOpenMainWindow()
+            viewModel.handleDeepLink(url)
+        }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 if viewModel.selectedSection == .schedules,

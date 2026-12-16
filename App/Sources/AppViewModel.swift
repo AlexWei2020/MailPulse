@@ -102,6 +102,7 @@ final class AppViewModel: ObservableObject {
         didSet {
             guard keepRunningInMenuBar != oldValue else { return }
             settings.keepRunningInMenuBar = keepRunningInMenuBar
+            menuBarState?.isInserted = keepRunningInMenuBar
             saveSettings()
             if keepRunningInMenuBar {
                 showToast("已开启后台常驻菜单栏，关闭窗口后将继续在后台同步")
@@ -119,6 +120,7 @@ final class AppViewModel: ObservableObject {
 
     var allowForceQuit: Bool = false
     var openMainWindowHandler: (() -> Void)?
+    private weak var menuBarState: MenuBarPresenceState?
 
     private var pollingTask: Task<Void, Never>?
     private var toastDismissTask: Task<Void, Never>?
@@ -146,6 +148,13 @@ final class AppViewModel: ObservableObject {
     }
 
     // MARK: - Window & App Lifecycle
+
+    func attachMenuBarState(_ state: MenuBarPresenceState) {
+        self.menuBarState = state
+        if state.isInserted != keepRunningInMenuBar {
+            state.isInserted = keepRunningInMenuBar
+        }
+    }
 
     func requestOpenMainWindow() {
         NSApp.setActivationPolicy(.regular)

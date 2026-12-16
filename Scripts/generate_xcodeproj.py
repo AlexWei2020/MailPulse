@@ -44,7 +44,6 @@ def build_pbxproj() -> str:
         ("Network", "System/Library/Frameworks/Network.framework"),
         ("Security", "System/Library/Frameworks/Security.framework"),
         ("UserNotifications", "System/Library/Frameworks/UserNotifications.framework"),
-        ("LocalAuthentication", "System/Library/Frameworks/LocalAuthentication.framework"),
         ("AppKit", "System/Library/Frameworks/AppKit.framework"),
     ]
 
@@ -180,7 +179,7 @@ def build_pbxproj() -> str:
         bf_app = make_id(f"BUILDFILE::App::FW::{fw_name}")
         app_fw_bfs.append(bf_app)
         lines.append(f"\t\t{bf_app} /* {fw_name}.framework in Frameworks */ = {{isa = PBXBuildFile; fileRef = {fr_id} /* {fw_name}.framework */; }};")
-        if fw_name in ("WidgetKit", "SwiftUI", "LocalAuthentication"):
+        if fw_name in ("WidgetKit", "SwiftUI"):
             bf_wid = make_id(f"BUILDFILE::Widget::FW::{fw_name}")
             widget_fw_bfs.append(bf_wid)
             lines.append(f"\t\t{bf_wid} /* {fw_name}.framework in Frameworks */ = {{isa = PBXBuildFile; fileRef = {fr_id} /* {fw_name}.framework */; }};")

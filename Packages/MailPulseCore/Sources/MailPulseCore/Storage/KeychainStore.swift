@@ -1,10 +1,8 @@
 import Foundation
-import LocalAuthentication
-import Security
 
 public enum KeychainError: LocalizedError, Sendable {
     case encodingFailed
-    case unexpectedStatus(OSStatus)
+    case unexpectedStatus(Int32)
     case storageFailed(String)
 
     public var errorDescription: String? {
@@ -12,10 +10,7 @@ public enum KeychainError: LocalizedError, Sendable {
         case .encodingFailed:
             return "无法编码凭据数据"
         case .unexpectedStatus(let status):
-            if let message = SecCopyErrorMessageString(status, nil) as String? {
-                return "钥匙串操作失败 (\(status)): \(message)"
-            }
-            return "钥匙串操作失败 (\(status))"
+            return "凭据存储状态异常 (\(status))"
         case .storageFailed(let detail):
             return "凭据存储失败：\(detail)"
         }
@@ -23,7 +18,6 @@ public enum KeychainError: LocalizedError, Sendable {
 }
 
 public enum KeychainStore {
-    private static let service = SharedConstants.appBundleID
     private static let lock = NSLock()
     private static var testMemoryStore: [String: String] = [:]
 
@@ -67,9 +61,6 @@ public enum KeychainStore {
         } catch {
             throw KeychainError.storageFailed(error.localizedDescription)
         }
-
-        // Best-effort non-interactive Keychain mirror; never fail on ad-hoc CDHash ACL mismatch.
-        bestEffortKeychainSave(secret, account: account)
     }
 
     public static func loadSecret(account: String) -> String? {
@@ -83,11 +74,7 @@ public enum KeychainStore {
         }
 
         let secrets = loadCredentialsFileLocked()
-        if let value = secrets[account] {
-            return value
-        }
-
-        return nonInteractiveKeychainLoad(account: account)
+        return secrets[account]
     }
 
     public static func deleteSecret(account: String) {
@@ -106,8 +93,6 @@ public enum KeychainStore {
             try? ensureProtectedDirectory()
             try? writeCredentialsFileLocked(secrets)
         }
-
-        nonInteractiveKeychainDelete(account: account)
     }
 
     // MARK: - Protected File Helpers (0o700 dir / 0o600 file)
@@ -121,7 +106,7 @@ public enum KeychainStore {
                 attributes: [.posixPermissions: 0o700]
             )
         }
-        try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dirPath)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: dirPath)
     }
 
     private static func loadCredentialsFileLocked() -> [String: String] {
@@ -140,66 +125,5 @@ public enum KeychainStore {
         let url = credentialsFileURL
         try data.write(to: url, options: .atomic)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-    }
-
-    // MARK: - Non-Interactive Keychain Fallback
-
-    private static func nonInteractiveContext() -> LAContext {
-        let context = LAContext()
-        context.interactionNotAllowed = true
-        return context
-    }
-
-    private static func bestEffortKeychainSave(_ secret: String, account: String) {
-        guard let data = secret.data(using: .utf8) else { return }
-
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecUseAuthenticationContext as String: nonInteractiveContext()
-        ]
-
-        let existingStatus = SecItemCopyMatching(query as CFDictionary, nil)
-        if existingStatus == errSecSuccess {
-            _ = SecItemUpdate(query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
-        } else if existingStatus == errSecItemNotFound {
-            let addQuery: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service,
-                kSecAttrAccount as String: account,
-                kSecValueData as String: data,
-                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock
-            ]
-            _ = SecItemAdd(addQuery as CFDictionary, nil)
-        }
-    }
-
-    private static func nonInteractiveKeychainLoad(account: String) -> String? {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecReturnData as String: true,
-            kSecMatchLimit as String: kSecMatchLimitOne,
-            kSecUseAuthenticationContext as String: nonInteractiveContext()
-        ]
-
-        var result: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess, let data = result as? Data else {
-            return nil
-        }
-        return String(data: data, encoding: .utf8)
-    }
-
-    private static func nonInteractiveKeychainDelete(account: String) {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account,
-            kSecUseAuthenticationContext as String: nonInteractiveContext()
-        ]
-        SecItemDelete(query as CFDictionary)
     }
 }

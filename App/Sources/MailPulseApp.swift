@@ -3,11 +3,21 @@ import AppKit
 import MailPulseCore
 
 @MainActor
+final class MenuBarPresenceState: ObservableObject {
+    @Published var isInserted: Bool
+
+    init(isInserted: Bool = DigestStore.shared.loadSettings().keepRunningInMenuBar) {
+        self.isInserted = isInserted
+    }
+}
+
+@MainActor
 final class MailPulseAppDelegate: NSObject, NSApplicationDelegate {
     weak var viewModel: AppViewModel?
     private var windowCloseObserver: NSObjectProtocol?
 
     func attach(viewModel: AppViewModel) {
+        guard self.viewModel !== viewModel else { return }
         self.viewModel = viewModel
 
         if windowCloseObserver == nil {
@@ -29,7 +39,6 @@ final class MailPulseAppDelegate: NSObject, NSApplicationDelegate {
         guard Self.isMainAppWindow(window) else { return }
         guard viewModel.keepRunningInMenuBar, !viewModel.allowForceQuit else { return }
 
-        // Check if another main window remains open; if not, switch to accessory (Menu Bar) mode
         let otherVisibleMainWindows = NSApp.windows.contains { candidate in
             candidate !== window && candidate.isVisible && Self.isMainAppWindow(candidate)
         }
@@ -55,7 +64,6 @@ final class MailPulseAppDelegate: NSObject, NSApplicationDelegate {
             if !viewModel.keepRunningInMenuBar || viewModel.allowForceQuit {
                 return .terminateNow
             }
-            // Intercept Cmd+Q when keepRunningInMenuBar is enabled: hide main windows to Menu Bar
             for window in sender.windows where Self.isMainAppWindow(window) {
                 window.close()
             }
@@ -88,18 +96,15 @@ final class MailPulseAppDelegate: NSObject, NSApplicationDelegate {
 struct MailPulseApp: App {
     @NSApplicationDelegateAdaptor(MailPulseAppDelegate.self) private var appDelegate
     @StateObject private var viewModel = AppViewModel()
-    @Environment(\.openWindow) private var openWindow
+    @StateObject private var menuBarState = MenuBarPresenceState()
 
     var body: some Scene {
         WindowGroup("MailPulse", id: "main") {
             MainContentView(viewModel: viewModel)
                 .frame(minWidth: 960, minHeight: 640)
-                .onAppear {
-                    wireDelegateAndWindowOpener()
-                }
-                .onOpenURL { url in
-                    activateAndShowMainWindow()
-                    viewModel.handleDeepLink(url)
+                .task {
+                    appDelegate.attach(viewModel: viewModel)
+                    viewModel.attachMenuBarState(menuBarState)
                 }
         }
         .defaultSize(width: 1120, height: 740)
@@ -119,32 +124,13 @@ struct MailPulseApp: App {
             }
         }
 
-        MenuBarExtra("MailPulse", systemImage: "envelope.badge", isInserted: $viewModel.keepRunningInMenuBar) {
-            MenuBarView(viewModel: viewModel) {
-                activateAndShowMainWindow()
-            }
-            .onAppear {
-                wireDelegateAndWindowOpener()
-            }
+        MenuBarExtra("MailPulse", systemImage: "envelope.badge", isInserted: $menuBarState.isInserted) {
+            MenuBarView(viewModel: viewModel)
+                .task {
+                    appDelegate.attach(viewModel: viewModel)
+                    viewModel.attachMenuBarState(menuBarState)
+                }
         }
         .menuBarExtraStyle(.window)
-    }
-
-    private func wireDelegateAndWindowOpener() {
-        appDelegate.attach(viewModel: viewModel)
-        viewModel.openMainWindowHandler = { [openWindow] in
-            NSApp.setActivationPolicy(.regular)
-            NSApp.activate(ignoringOtherApps: true)
-            if let existing = NSApp.windows.first(where: { MailPulseAppDelegate.isMainAppWindow($0) }) {
-                existing.makeKeyAndOrderFront(nil)
-            } else {
-                openWindow(id: "main")
-            }
-        }
-    }
-
-    private func activateAndShowMainWindow() {
-        wireDelegateAndWindowOpener()
-        viewModel.requestOpenMainWindow()
     }
 }
