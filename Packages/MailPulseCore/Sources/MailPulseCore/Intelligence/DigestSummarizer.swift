@@ -75,38 +75,52 @@ public final class DigestSummarizer: Sendable {
             emailSummaries: summaries,
             scheduleItems: sortedSchedules,
             emails: sortedEmails,
-            usedLLM: usedLLM
+            usedLLM: usedLLM,
+            summaryUsedLLM: false,
+            scheduleUsedLLM: false,
+            classificationUsedLLM: false,
+            llmFallbackNote: nil
         )
     }
 
-    // MARK: - Classification
+    // MARK: - Classification (Weighted Subject/Body + Word-Boundary + Noise Penalty)
 
     private static func classifyCategory(email: EmailMessage, schedules: [ScheduleItem]) -> MailCategory {
-        let text = "\(email.subject) \(email.bodyPlainText)"
+        let subject = email.subject
+        let body = ScheduleExtractor.stripQuotedReply(email.bodyPlainText)
 
-        let deadlineKeywords = ["截止", "DDL", "deadline", "due", "前提交", "逾期", "前完成"]
-        if deadlineKeywords.contains(where: { text.range(of: $0, options: .caseInsensitive) != nil }) {
-            return .deadline
-        }
-
-        let travelKeywords = ["航班", "机票", "高铁", "车次", "酒店", "值机", "登机", "行程", "flight", "itinerary", "boarding", "hotel"]
-        if travelKeywords.contains(where: { text.range(of: $0, options: .caseInsensitive) != nil }) {
-            return .travel
-        }
-
-        let approvalKeywords = ["审批", "报销", "预算", "付款", "发票", "签署", "合同", "approval", "approve", "reimburse", "invoice", "budget", "expense"]
-        if approvalKeywords.contains(where: { text.range(of: $0, options: .caseInsensitive) != nil }) {
-            return .approval
-        }
-
-        let meetingKeywords = ["会议", "评审", "周会", "研讨会", "座谈", "zoom", "teams", "腾讯会议", "飞书会议", "钉钉", "meeting", "review", "seminar", "workshop"]
-        if meetingKeywords.contains(where: { text.range(of: $0, options: .caseInsensitive) != nil }) {
-            return .meeting
-        }
-
-        let noticeKeywords = ["通知", "公告", "周报", "简报", "维护", "newsletter", "digest", "notice", "announcement", "maintenance"]
-        if noticeKeywords.contains(where: { text.range(of: $0, options: .caseInsensitive) != nil }) {
+        if ScheduleExtractor.isNoiseEmail(subject: subject, body: body) {
             return .notice
+        }
+
+        let categoryKeywords: [(MailCategory, [String])] = [
+            (.deadline, ["截止", "DDL", "deadline", "due", "前提交", "逾期", "前完成", "submit"]),
+            (.travel, ["航班", "机票", "高铁", "车次", "酒店", "值机", "登机", "行程", "flight", "itinerary", "boarding", "hotel", "train"]),
+            (.approval, ["审批", "报销", "预算", "付款", "发票", "签署", "合同", "approval", "approve", "reimburse", "invoice", "budget", "expense"]),
+            (.meeting, ["会议", "评审", "周会", "研讨会", "座谈", "腾讯会议", "飞书会议", "钉钉", "meeting", "review", "seminar", "workshop", "zoom", "teams"]),
+            (.notice, ["通知", "公告", "周报", "简报", "维护", "newsletter", "digest", "notice", "announcement", "maintenance"])
+        ]
+
+        var bestCategory: MailCategory?
+        var bestScore = 0
+
+        for (category, keywords) in categoryKeywords {
+            var score = 0
+            for kw in keywords {
+                if matchesKeyword(subject, keyword: kw) {
+                    score += 3
+                } else if matchesKeyword(body, keyword: kw) {
+                    score += 1
+                }
+            }
+            if score > bestScore {
+                bestScore = score
+                bestCategory = category
+            }
+        }
+
+        if let matched = bestCategory, bestScore > 0 {
+            return matched
         }
 
         if !schedules.isEmpty {
@@ -121,12 +135,24 @@ public final class DigestSummarizer: Sendable {
         category: MailCategory,
         schedules: [ScheduleItem]
     ) -> MailPriority {
-        let text = "\(email.subject) \(email.bodyPlainText)"
+        let subject = email.subject
+        let body = ScheduleExtractor.stripQuotedReply(email.bodyPlainText)
 
-        let urgentKeywords = ["紧急", "urgent", "ASAP", "立即", "马上", "务必", "今晚", "今日截止", "action required", "critical", "逾期"]
-        if urgentKeywords.contains(where: { text.range(of: $0, options: .caseInsensitive) != nil })
-            || schedules.contains(where: { $0.priority == .urgent })
-        {
+        // Noise / promo / OTP / newsletter emails always stay normal
+        if ScheduleExtractor.isNoiseEmail(subject: subject, body: body) {
+            return .normal
+        }
+
+        let urgentKeywords = ["紧急", "urgent", "asap", "立即", "马上", "务必", "今晚", "今日截止", "action required", "critical", "逾期"]
+        var urgentScore = 0
+        for kw in urgentKeywords {
+            if matchesKeyword(subject, keyword: kw) { urgentScore += 3 }
+            if matchesKeyword(body, keyword: kw) { urgentScore += 2 }
+        }
+        if schedules.contains(where: { $0.priority == .urgent }) {
+            urgentScore += 3
+        }
+        if urgentScore >= 3 {
             return .urgent
         }
 
@@ -140,20 +166,40 @@ public final class DigestSummarizer: Sendable {
     // MARK: - Summary Generation
 
     private static func buildEmailSummary(email: EmailMessage, schedules: [ScheduleItem]) -> String {
-        let bodyLines = ScheduleExtractor.stripQuotedReply(email.bodyPlainText)
-            .components(separatedBy: .newlines)
+        let candidates = ScheduleExtractor.stripQuotedReply(email.bodyPlainText)
+            .components(separatedBy: CharacterSet.newlines.union(CharacterSet(charactersIn: "。；;")))
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { line in
-                guard !line.isEmpty else { return false }
+                guard line.count >= 4 else { return false }
                 let lower = line.lowercased()
-                let greetings = ["hi ", "hello", "dear ", "您好", "你好", "各位好", "大家好"]
-                if line.count <= 16 && greetings.contains(where: { lower.hasPrefix($0) }) {
+                if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
+                    return false
+                }
+                let greetings = ["hi ", "hello", "dear ", "您好", "你好", "各位好", "大家好", "各位同事", "各位老师"]
+                if line.count <= 20 && greetings.contains(where: { lower.hasPrefix($0) }) {
+                    return false
+                }
+                let signoffs = ["此致", "敬礼", "best regards", "regards,", "thanks,", "thank you", "--", "___"]
+                if signoffs.contains(where: { lower.hasPrefix($0) }) {
                     return false
                 }
                 return true
             }
 
-        var coreSentence = bodyLines.first ?? email.snippet.trimmingCharacters(in: .whitespacesAndNewlines)
+        let scored = candidates.map { sentence -> (String, Int) in
+            var score = min(sentence.count, 40) / 10
+            let highInfoCues = ["请", "截止", "时间", "地点", "会议", "评审", "审批", "起飞", "航班", "提交", "确认", "通知", "维护", "zoom", "deadline", "meeting", "review", "please"]
+            for cue in highInfoCues where matchesKeyword(sentence, keyword: cue) {
+                score += 3
+            }
+            if sentence.range(of: #"\d{1,2}[:：]\d{2}|\d+点|\d+月\d+日"#, options: .regularExpression) != nil {
+                score += 3
+            }
+            return (sentence, score)
+        }
+
+        var coreSentence = scored.max(by: { $0.1 < $1.1 })?.0
+            ?? email.snippet.trimmingCharacters(in: .whitespacesAndNewlines)
         if coreSentence.isEmpty {
             coreSentence = email.subject
         }
@@ -192,7 +238,7 @@ public final class DigestSummarizer: Sendable {
         unreadCount: Int
     ) -> String {
         if summaries.isEmpty {
-            return "暂未获取到今日邮件，可点击刷新或载入示例邮件查看效果。"
+            return "暂未获取到今日邮件，请点击「同步邮件」获取最新收件箱并自动整理。"
         }
 
         var sentences: [String] = []
@@ -216,7 +262,7 @@ public final class DigestSummarizer: Sendable {
         return sentences.joined(separator: " ")
     }
 
-    // MARK: - Formatting Helpers
+    // MARK: - Formatting & Matching Helpers
 
     static func formatDateKey(_ date: Date) -> String {
         let formatter = DateFormatter()
@@ -234,7 +280,7 @@ public final class DigestSummarizer: Sendable {
         return formatter.string(from: date)
     }
 
-    private static func normalizedSubject(_ subject: String) -> String {
+    static func normalizedSubject(_ subject: String) -> String {
         var result = subject.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         for prefix in ["re:", "fwd:", "fw:", "回复：", "转发：", "回复:", "转发:"] {
             while result.hasPrefix(prefix) {
@@ -242,5 +288,14 @@ public final class DigestSummarizer: Sendable {
             }
         }
         return result
+    }
+
+    private static func matchesKeyword(_ text: String, keyword: String) -> Bool {
+        let isASCIIWord = keyword.unicodeScalars.allSatisfy { $0.isASCII && ($0.properties.isAlphabetic || $0.properties.numericType != nil || $0 == " " || $0 == "-") }
+        if isASCIIWord {
+            let escaped = NSRegularExpression.escapedPattern(for: keyword)
+            return text.range(of: "(?i)\\b\(escaped)\\b", options: .regularExpression) != nil
+        }
+        return text.range(of: keyword, options: .caseInsensitive) != nil
     }
 }

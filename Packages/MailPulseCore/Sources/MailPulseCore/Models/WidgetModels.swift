@@ -162,13 +162,35 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         )
     }
 
-    public static func from(digest: DailyDigest, isSampleData: Bool = false) -> WidgetSnapshot {
-        let sortedSchedules = digest.scheduleItems.sorted {
-            if $0.startDate != $1.startDate {
-                return $0.startDate < $1.startDate
+    public static var empty: WidgetSnapshot {
+        let now = Date()
+        return WidgetSnapshot(
+            updatedAt: now,
+            dateKey: DigestStore.dateKey(for: now),
+            headline: "等待同步今日邮件",
+            overviewSummary: "打开 MailPulse 点击「同步邮件」即可自动整理今日收件箱与日程节点。",
+            totalEmailsToday: 0,
+            unreadCount: 0,
+            urgentCount: 0,
+            upcomingSchedules: [],
+            highlightEmails: [],
+            isSampleData: false
+        )
+    }
+
+    public static func from(
+        digest: DailyDigest,
+        isSampleData: Bool = false,
+        ignoredScheduleIDs: Set<String> = []
+    ) -> WidgetSnapshot {
+        let sortedSchedules = digest.scheduleItems
+            .filter { !ignoredScheduleIDs.contains($0.id) }
+            .sorted {
+                if $0.startDate != $1.startDate {
+                    return $0.startDate < $1.startDate
+                }
+                return $0.priority < $1.priority
             }
-            return $0.priority < $1.priority
-        }
         let scheduleEntries = sortedSchedules.prefix(10).map { item in
             WidgetScheduleEntry(
                 id: item.id,

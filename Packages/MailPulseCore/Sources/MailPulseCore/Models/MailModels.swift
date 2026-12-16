@@ -148,6 +148,28 @@ public struct DailyDigest: Codable, Sendable, Equatable {
     public var scheduleItems: [ScheduleItem]
     public var emails: [EmailMessage]
     public var usedLLM: Bool
+    public var summaryUsedLLM: Bool
+    public var scheduleUsedLLM: Bool
+    public var classificationUsedLLM: Bool
+    public var llmFallbackNote: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case dateKey
+        case generatedAt
+        case headline
+        case overviewSummary
+        case totalEmailsToday
+        case unreadCount
+        case urgentCount
+        case emailSummaries
+        case scheduleItems
+        case emails
+        case usedLLM
+        case summaryUsedLLM
+        case scheduleUsedLLM
+        case classificationUsedLLM
+        case llmFallbackNote
+    }
 
     public init(
         dateKey: String,
@@ -160,7 +182,11 @@ public struct DailyDigest: Codable, Sendable, Equatable {
         emailSummaries: [EmailSummaryItem],
         scheduleItems: [ScheduleItem],
         emails: [EmailMessage],
-        usedLLM: Bool
+        usedLLM: Bool,
+        summaryUsedLLM: Bool = false,
+        scheduleUsedLLM: Bool = false,
+        classificationUsedLLM: Bool = false,
+        llmFallbackNote: String? = nil
     ) {
         self.dateKey = dateKey
         self.generatedAt = generatedAt
@@ -173,5 +199,28 @@ public struct DailyDigest: Codable, Sendable, Equatable {
         self.scheduleItems = scheduleItems
         self.emails = emails
         self.usedLLM = usedLLM
+        self.summaryUsedLLM = summaryUsedLLM
+        self.scheduleUsedLLM = scheduleUsedLLM
+        self.classificationUsedLLM = classificationUsedLLM
+        self.llmFallbackNote = llmFallbackNote
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.dateKey = try container.decode(String.self, forKey: .dateKey)
+        self.generatedAt = try container.decode(Date.self, forKey: .generatedAt)
+        self.headline = try container.decode(String.self, forKey: .headline)
+        self.overviewSummary = try container.decode(String.self, forKey: .overviewSummary)
+        self.totalEmailsToday = try container.decode(Int.self, forKey: .totalEmailsToday)
+        self.unreadCount = try container.decode(Int.self, forKey: .unreadCount)
+        self.urgentCount = try container.decode(Int.self, forKey: .urgentCount)
+        self.emailSummaries = try container.decode([EmailSummaryItem].self, forKey: .emailSummaries)
+        self.scheduleItems = try container.decode([ScheduleItem].self, forKey: .scheduleItems)
+        self.emails = try container.decode([EmailMessage].self, forKey: .emails)
+        self.usedLLM = try container.decodeIfPresent(Bool.self, forKey: .usedLLM) ?? false
+        self.summaryUsedLLM = try container.decodeIfPresent(Bool.self, forKey: .summaryUsedLLM) ?? false
+        self.scheduleUsedLLM = try container.decodeIfPresent(Bool.self, forKey: .scheduleUsedLLM) ?? false
+        self.classificationUsedLLM = try container.decodeIfPresent(Bool.self, forKey: .classificationUsedLLM) ?? false
+        self.llmFallbackNote = try container.decodeIfPresent(String.self, forKey: .llmFallbackNote)
     }
 }

@@ -1,5 +1,15 @@
 import Foundation
 
+public struct IgnoredScheduleRecord: Codable, Sendable, Equatable {
+    public var scheduleID: String
+    public var ignoredAt: Date
+
+    public init(scheduleID: String, ignoredAt: Date = Date()) {
+        self.scheduleID = scheduleID
+        self.ignoredAt = ignoredAt
+    }
+}
+
 public final class DigestStore: @unchecked Sendable {
     public static let shared = DigestStore()
 
@@ -130,6 +140,58 @@ public final class DigestStore: @unchecked Sendable {
         }
         map[scheduleID] = record
         let encoded = try encoder.encode(map)
+        try encoded.write(to: url, options: .atomic)
+    }
+
+    // MARK: - Ignored Schedules
+
+    public func loadIgnoredScheduleIDs() -> Set<String> {
+        lock.lock()
+        defer { lock.unlock() }
+
+        let records = loadIgnoredRecordsLocked()
+        return Set(records.map(\.scheduleID))
+    }
+
+    public func ignoreSchedule(id: String) throws {
+        lock.lock()
+        defer { lock.unlock() }
+
+        try ensureDirectoryExists()
+        var records = loadIgnoredRecordsLocked().filter { $0.scheduleID != id }
+        records.append(IgnoredScheduleRecord(scheduleID: id, ignoredAt: Date()))
+        try saveIgnoredRecordsLocked(records)
+    }
+
+    public func restoreIgnoredSchedule(id: String) throws {
+        lock.lock()
+        defer { lock.unlock() }
+
+        try ensureDirectoryExists()
+        let records = loadIgnoredRecordsLocked().filter { $0.scheduleID != id }
+        try saveIgnoredRecordsLocked(records)
+    }
+
+    public func clearIgnoredSchedules() throws {
+        lock.lock()
+        defer { lock.unlock() }
+
+        try ensureDirectoryExists()
+        try saveIgnoredRecordsLocked([])
+    }
+
+    private func loadIgnoredRecordsLocked() -> [IgnoredScheduleRecord] {
+        let url = directory.appendingPathComponent("ignored_schedules.json")
+        guard let data = try? Data(contentsOf: url),
+              let records = try? decoder.decode([IgnoredScheduleRecord].self, from: data) else {
+            return []
+        }
+        return records
+    }
+
+    private func saveIgnoredRecordsLocked(_ records: [IgnoredScheduleRecord]) throws {
+        let url = directory.appendingPathComponent("ignored_schedules.json")
+        let encoded = try encoder.encode(records)
         try encoded.write(to: url, options: .atomic)
     }
 

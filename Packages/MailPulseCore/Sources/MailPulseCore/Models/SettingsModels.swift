@@ -1,5 +1,30 @@
 import Foundation
 
+public enum AnalysisEngineChoice: String, Codable, Sendable, CaseIterable, Identifiable {
+    case local = "local"
+    case llm = "llm"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .local:
+            return "本地智能引擎"
+        case .llm:
+            return "大模型 (LLM API)"
+        }
+    }
+
+    public var shortName: String {
+        switch self {
+        case .local:
+            return "本地"
+        case .llm:
+            return "大模型"
+        }
+    }
+}
+
 public struct IMAPAccountConfig: Identifiable, Codable, Sendable, Equatable {
     public var id: String
     public var displayName: String
@@ -44,15 +69,52 @@ public struct LLMConfig: Codable, Sendable, Equatable {
     public var isEnabled: Bool
     public var baseURL: String
     public var model: String
+    public var availableModels: [String]
+
+    private enum CodingKeys: String, CodingKey {
+        case isEnabled
+        case baseURL
+        case model
+        case availableModels
+    }
 
     public init(
         isEnabled: Bool = false,
         baseURL: String = "https://api.openai.com/v1",
-        model: String = "gpt-4o-mini"
+        model: String = "gpt-4o-mini",
+        availableModels: [String] = []
     ) {
         self.isEnabled = isEnabled
         self.baseURL = baseURL
         self.model = model
+        self.availableModels = availableModels
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? false
+        self.baseURL = try container.decodeIfPresent(String.self, forKey: .baseURL) ?? "https://api.openai.com/v1"
+        self.model = try container.decodeIfPresent(String.self, forKey: .model) ?? "gpt-4o-mini"
+        self.availableModels = try container.decodeIfPresent([String].self, forKey: .availableModels) ?? []
+    }
+}
+
+public struct LLMConnectionTestResult: Sendable, Equatable {
+    public var isSuccess: Bool
+    public var detail: String
+    public var latencyMs: Int
+    public var modelUsed: String
+
+    public init(
+        isSuccess: Bool,
+        detail: String,
+        latencyMs: Int,
+        modelUsed: String
+    ) {
+        self.isSuccess = isSuccess
+        self.detail = detail
+        self.latencyMs = latencyMs
+        self.modelUsed = modelUsed
     }
 }
 
@@ -66,6 +128,30 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var enableNotifications: Bool
     public var llmConfig: LLMConfig
     public var includeLast24Hours: Bool
+    public var summaryEngine: AnalysisEngineChoice
+    public var scheduleEngine: AnalysisEngineChoice
+    public var classificationEngine: AnalysisEngineChoice
+    public var keepRunningInMenuBar: Bool
+
+    public var usesAnyLLMEngine: Bool {
+        summaryEngine == .llm || scheduleEngine == .llm || classificationEngine == .llm
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case enableAppleMail
+        case appleMailAccountFilter
+        case imapAccounts
+        case refreshIntervalMinutes
+        case defaultCalendarIdentifier
+        case defaultReminderMinutesBefore
+        case enableNotifications
+        case llmConfig
+        case includeLast24Hours
+        case summaryEngine
+        case scheduleEngine
+        case classificationEngine
+        case keepRunningInMenuBar
+    }
 
     public init(
         enableAppleMail: Bool = true,
@@ -76,7 +162,11 @@ public struct AppSettings: Codable, Sendable, Equatable {
         defaultReminderMinutesBefore: Int = 15,
         enableNotifications: Bool = true,
         llmConfig: LLMConfig = LLMConfig(),
-        includeLast24Hours: Bool = false
+        includeLast24Hours: Bool = false,
+        summaryEngine: AnalysisEngineChoice = .local,
+        scheduleEngine: AnalysisEngineChoice = .local,
+        classificationEngine: AnalysisEngineChoice = .local,
+        keepRunningInMenuBar: Bool = true
     ) {
         self.enableAppleMail = enableAppleMail
         self.appleMailAccountFilter = appleMailAccountFilter
@@ -87,6 +177,27 @@ public struct AppSettings: Codable, Sendable, Equatable {
         self.enableNotifications = enableNotifications
         self.llmConfig = llmConfig
         self.includeLast24Hours = includeLast24Hours
+        self.summaryEngine = summaryEngine
+        self.scheduleEngine = scheduleEngine
+        self.classificationEngine = classificationEngine
+        self.keepRunningInMenuBar = keepRunningInMenuBar
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.enableAppleMail = try container.decodeIfPresent(Bool.self, forKey: .enableAppleMail) ?? true
+        self.appleMailAccountFilter = try container.decodeIfPresent(String.self, forKey: .appleMailAccountFilter) ?? ""
+        self.imapAccounts = try container.decodeIfPresent([IMAPAccountConfig].self, forKey: .imapAccounts) ?? []
+        self.refreshIntervalMinutes = try container.decodeIfPresent(Int.self, forKey: .refreshIntervalMinutes) ?? 15
+        self.defaultCalendarIdentifier = try container.decodeIfPresent(String.self, forKey: .defaultCalendarIdentifier)
+        self.defaultReminderMinutesBefore = try container.decodeIfPresent(Int.self, forKey: .defaultReminderMinutesBefore) ?? 15
+        self.enableNotifications = try container.decodeIfPresent(Bool.self, forKey: .enableNotifications) ?? true
+        self.llmConfig = try container.decodeIfPresent(LLMConfig.self, forKey: .llmConfig) ?? LLMConfig()
+        self.includeLast24Hours = try container.decodeIfPresent(Bool.self, forKey: .includeLast24Hours) ?? false
+        self.summaryEngine = try container.decodeIfPresent(AnalysisEngineChoice.self, forKey: .summaryEngine) ?? .local
+        self.scheduleEngine = try container.decodeIfPresent(AnalysisEngineChoice.self, forKey: .scheduleEngine) ?? .local
+        self.classificationEngine = try container.decodeIfPresent(AnalysisEngineChoice.self, forKey: .classificationEngine) ?? .local
+        self.keepRunningInMenuBar = try container.decodeIfPresent(Bool.self, forKey: .keepRunningInMenuBar) ?? true
     }
 
     public static var `default`: AppSettings {

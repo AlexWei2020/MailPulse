@@ -400,4 +400,168 @@ final class MailProvidersTests: XCTestCase {
         XCTAssertTrue(MailProviderPresets.all.contains { $0.id == "qq" && $0.imapPort == 993 })
         XCTAssertTrue(MailProviderPresets.all.contains { $0.id == "163" && $0.smtpPort == 465 })
     }
+
+    // MARK: - Round 2 Backward-Compatible Decoding, Engines, Ignored Schedules & Empty Snapshot
+
+    func testBackwardCompatibleDecodingForSettingsLLMAndDigest() throws {
+        let legacySettingsJSON = """
+        {
+          "enableAppleMail": false,
+          "appleMailAccountFilter": "Work",
+          "imapAccounts": [],
+          "refreshIntervalMinutes": 30,
+          "defaultCalendarIdentifier": "cal-1",
+          "defaultReminderMinutesBefore": 10,
+          "enableNotifications": true,
+          "llmConfig": {
+            "isEnabled": true,
+            "baseURL": "https://api.example.com/v1",
+            "model": "gpt-4o"
+          },
+          "includeLast24Hours": true
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+
+        let decodedSettings = try decoder.decode(AppSettings.self, from: Data(legacySettingsJSON.utf8))
+        XCTAssertFalse(decodedSettings.enableAppleMail)
+        XCTAssertEqual(decodedSettings.appleMailAccountFilter, "Work")
+        XCTAssertEqual(decodedSettings.refreshIntervalMinutes, 30)
+        XCTAssertEqual(decodedSettings.llmConfig.availableModels, [])
+        XCTAssertEqual(decodedSettings.summaryEngine, .local)
+        XCTAssertEqual(decodedSettings.scheduleEngine, .local)
+        XCTAssertEqual(decodedSettings.classificationEngine, .local)
+        XCTAssertFalse(decodedSettings.usesAnyLLMEngine)
+        XCTAssertTrue(decodedSettings.keepRunningInMenuBar)
+
+        let legacyDigestJSON = """
+        {
+          "dateKey": "2026-12-16",
+          "generatedAt": "2026-12-16T10:00:00Z",
+          "headline": "今日 1 封邮件",
+          "overviewSummary": "测试摘要",
+          "totalEmailsToday": 1,
+          "unreadCount": 0,
+          "urgentCount": 0,
+          "emailSummaries": [],
+          "scheduleItems": [],
+          "emails": [],
+          "usedLLM": false
+        }
+        """
+        let decodedDigest = try decoder.decode(DailyDigest.self, from: Data(legacyDigestJSON.utf8))
+        XCTAssertEqual(decodedDigest.dateKey, "2026-12-16")
+        XCTAssertFalse(decodedDigest.summaryUsedLLM)
+        XCTAssertFalse(decodedDigest.scheduleUsedLLM)
+        XCTAssertFalse(decodedDigest.classificationUsedLLM)
+        XCTAssertNil(decodedDigest.llmFallbackNote)
+    }
+
+    func testEngineChoicesAndKeepRunningInMenuBarPersistence() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MailPulseR2Settings-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let store = DigestStore(directory: tempDir)
+        var settings = AppSettings.default
+        settings.summaryEngine = .llm
+        settings.scheduleEngine = .local
+        settings.classificationEngine = .llm
+        settings.keepRunningInMenuBar = false
+        settings.llmConfig.availableModels = ["gpt-4o-mini", "deepseek-chat"]
+
+        XCTAssertTrue(settings.usesAnyLLMEngine)
+        XCTAssertEqual(AnalysisEngineChoice.local.displayName, "本地智能引擎")
+        XCTAssertEqual(AnalysisEngineChoice.llm.shortName, "大模型")
+
+        try store.saveSettings(settings)
+        let loaded = store.loadSettings()
+        XCTAssertEqual(loaded, settings)
+        XCTAssertFalse(loaded.keepRunningInMenuBar)
+        XCTAssertEqual(loaded.llmConfig.availableModels, ["gpt-4o-mini", "deepseek-chat"])
+    }
+
+    func testIgnoredSchedulesPersistenceAndWidgetSnapshotFiltering() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MailPulseR2Ignored-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let store = DigestStore(directory: tempDir)
+        XCTAssertTrue(store.loadIgnoredScheduleIDs().isEmpty)
+
+        try store.ignoreSchedule(id: "sched-1")
+        try store.ignoreSchedule(id: "sched-1") // idempotent
+        try store.ignoreSchedule(id: "sched-2")
+        XCTAssertEqual(store.loadIgnoredScheduleIDs(), Set(["sched-1", "sched-2"]))
+
+        try store.restoreIgnoredSchedule(id: "sched-1")
+        XCTAssertEqual(store.loadIgnoredScheduleIDs(), Set(["sched-2"]))
+
+        let now = Date(timeIntervalSince1970: 1_797_400_000)
+        let s1 = ScheduleItem(
+            id: "sched-1",
+            title: "项目评审会",
+            startDate: now.addingTimeInterval(3600),
+            endDate: now.addingTimeInterval(7200),
+            sourceEmailID: "e1",
+            sourceEmailSubject: "评审",
+            sourceSender: "张敏",
+            priority: .urgent
+        )
+        let s2 = ScheduleItem(
+            id: "sched-2",
+            title: "误识别促销日期",
+            startDate: now.addingTimeInterval(7200),
+            endDate: now.addingTimeInterval(10800),
+            sourceEmailID: "e2",
+            sourceEmailSubject: "促销",
+            sourceSender: "商城",
+            priority: .normal
+        )
+        let digest = DailyDigest(
+            dateKey: "2026-12-16",
+            generatedAt: now,
+            headline: "今日 2 封邮件",
+            overviewSummary: "摘要",
+            totalEmailsToday: 2,
+            unreadCount: 1,
+            urgentCount: 1,
+            emailSummaries: [],
+            scheduleItems: [s1, s2],
+            emails: [],
+            usedLLM: false
+        )
+
+        let filteredSnapshot = WidgetSnapshot.from(
+            digest: digest,
+            isSampleData: false,
+            ignoredScheduleIDs: store.loadIgnoredScheduleIDs()
+        )
+        XCTAssertEqual(filteredSnapshot.upcomingSchedules.map(\.id), ["sched-1"])
+
+        try store.clearIgnoredSchedules()
+        XCTAssertTrue(store.loadIgnoredScheduleIDs().isEmpty)
+
+        let emptySnapshot = WidgetSnapshot.empty
+        XCTAssertEqual(emptySnapshot.totalEmailsToday, 0)
+        XCTAssertEqual(emptySnapshot.headline, "等待同步今日邮件")
+        XCTAssertTrue(emptySnapshot.upcomingSchedules.isEmpty)
+        XCTAssertTrue(emptySnapshot.highlightEmails.isEmpty)
+        XCTAssertFalse(emptySnapshot.isSampleData)
+    }
+
+    func testKeychainStoreTestRuntimeRoundTripWithoutPrompts() throws {
+        let account = "test_account_\(UUID().uuidString)"
+        XCTAssertNil(KeychainStore.loadSecret(account: account))
+
+        try KeychainStore.saveSecret("super-secret-token-123", account: account)
+        XCTAssertEqual(KeychainStore.loadSecret(account: account), "super-secret-token-123")
+
+        try KeychainStore.saveSecret("updated-token-456", account: account)
+        XCTAssertEqual(KeychainStore.loadSecret(account: account), "updated-token-456")
+
+        KeychainStore.deleteSecret(account: account)
+        XCTAssertNil(KeychainStore.loadSecret(account: account))
+    }
 }
