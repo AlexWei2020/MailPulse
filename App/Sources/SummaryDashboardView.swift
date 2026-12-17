@@ -9,7 +9,6 @@ struct SummaryDashboardView: View {
             VStack(alignment: .leading, spacing: 20) {
                 if let digest = viewModel.digest {
                     heroCard(digest)
-                    kpiGrid(digest)
 
                     if !viewModel.activeSchedules.isEmpty {
                         upcomingSchedulesSection
@@ -73,10 +72,12 @@ struct SummaryDashboardView: View {
                 } label: {
                     Label("查看 \(viewModel.activeSchedules.count) 个日程时间节点", systemImage: "calendar.badge.clock")
                         .font(.callout.weight(.semibold))
+                        .foregroundStyle(PulseTheme.indigo)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.white)
-                .foregroundStyle(PulseTheme.indigo)
+                .buttonStyle(.plain)
 
                 if viewModel.unaddedScheduleCount > 0 {
                     Button {
@@ -84,10 +85,16 @@ struct SummaryDashboardView: View {
                     } label: {
                         Label("一键全部加入日历 (\(viewModel.unaddedScheduleCount))", systemImage: "calendar.badge.plus")
                             .font(.callout.weight(.medium))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                    .strokeBorder(.white.opacity(0.35), lineWidth: 1)
+                            )
                     }
-                    .buttonStyle(.bordered)
-                    .tint(.white)
-                    .foregroundStyle(.white)
+                    .buttonStyle(.plain)
                 }
 
                 Spacer()
@@ -113,83 +120,6 @@ struct SummaryDashboardView: View {
             .padding(.vertical, 4)
             .background(.white.opacity(usedLLM ? 0.24 : 0.16), in: Capsule())
             .foregroundStyle(.white)
-    }
-
-    private func kpiGrid(_ digest: DailyDigest) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 14), count: 4), spacing: 14) {
-            kpiCard(
-                title: "今日邮件",
-                value: "\(digest.totalEmailsToday)",
-                subtitle: "已聚合全部来源",
-                icon: "envelope.fill",
-                tint: PulseTheme.cobalt
-            ) {
-                viewModel.selectedSection = .emails
-            }
-            kpiCard(
-                title: "待添日程",
-                value: "\(viewModel.unaddedScheduleCount)",
-                subtitle: "共显示 \(viewModel.activeSchedules.count) 个节点",
-                icon: "calendar.badge.clock",
-                tint: PulseTheme.indigo
-            ) {
-                viewModel.selectedSection = .schedules
-            }
-            kpiCard(
-                title: "紧急重要",
-                value: "\(digest.urgentCount)",
-                subtitle: "需优先关注处理",
-                icon: "exclamationmark.circle.fill",
-                tint: PulseTheme.coral
-            ) {
-                viewModel.emailPriorityFilter = .urgent
-                viewModel.selectedSection = .emails
-            }
-            kpiCard(
-                title: "未读邮件",
-                value: "\(digest.unreadCount)",
-                subtitle: "今日尚未阅读",
-                icon: "envelope.badge.fill",
-                tint: PulseTheme.amber
-            ) {
-                viewModel.emailPriorityFilter = nil
-                viewModel.selectedSection = .emails
-            }
-        }
-    }
-
-    private func kpiCard(
-        title: String,
-        value: String,
-        subtitle: String,
-        icon: String,
-        tint: Color,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text(title)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Image(systemName: icon)
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(tint)
-                        .padding(7)
-                        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-                Text(value)
-                    .font(.system(size: 30, weight: .bold, design: .rounded))
-                    .foregroundStyle(.primary)
-                Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .pulseCard(padding: 15, cornerRadius: 14)
-        }
-        .buttonStyle(.plain)
     }
 
     private var upcomingSchedulesSection: some View {
@@ -248,7 +178,7 @@ struct SummaryDashboardView: View {
                                     PriorityBadge(priority: summary.priority)
                                     CategoryPill(category: summary.category)
                                     SourceBadge(source: summary.source)
-                                    if summary.hasSchedule {
+                                    if !viewModel.schedules(forEmailID: summary.id).isEmpty {
                                         Label("含日程", systemImage: "calendar")
                                             .font(.caption2.weight(.medium))
                                             .foregroundStyle(PulseTheme.indigo)

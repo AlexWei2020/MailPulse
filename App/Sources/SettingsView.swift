@@ -550,6 +550,30 @@ struct SettingsView: View {
                     ))
                 }
             }
+
+            Divider()
+
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("缓存与重算")
+                        .font(.callout.weight(.semibold))
+                    Text("已整理的邮件会按引擎指纹缓存在本地，日常同步与重新整理默认跳过未变更邮件；如需全部重新生成，可清空缓存并全量重算（已加入日历与已隐藏日程会保留）。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button {
+                    Task { await viewModel.clearCacheAndRecomputeAll() }
+                } label: {
+                    if viewModel.isReprocessing {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label("清空缓存并全量重算", systemImage: "arrow.counterclockwise")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(viewModel.isSyncing || viewModel.isReprocessing)
+            }
         }
         .pulseCard(padding: 18, cornerRadius: 14)
     }

@@ -65,7 +65,7 @@ struct MainContentView: View {
                     }
                 }
                 .disabled(viewModel.isSyncing || viewModel.isReprocessing)
-                .help("使用当前本地/大模型引擎配置重新整理已同步的邮件（⌘⇧R）")
+                .help("增量整理：仅对切换了引擎或尚未缓存的邮件重新处理，已整理且配置未变的邮件自动跳过（⌘⇧R）")
 
                 Button {
                     Task { await viewModel.syncNow() }

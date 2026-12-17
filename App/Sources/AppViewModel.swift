@@ -76,7 +76,7 @@ final class AppViewModel: ObservableObject {
     @Published var digest: DailyDigest?
     @Published var settings: AppSettings
     @Published var addedCalendarMap: [String: AddedCalendarRecord]
-    @Published var ignoredScheduleIDs: Set<String>
+    @Published var ignoredRecords: [IgnoredScheduleRecord]
     @Published var sourceStatuses: [SourceSyncStatus] = []
 
     @Published var calendarAuthStatus: CalendarAuthStatus = .notDetermined
@@ -122,6 +122,7 @@ final class AppViewModel: ObservableObject {
     var openMainWindowHandler: (() -> Void)?
     var onKeepRunningInMenuBarChanged: ((Bool) -> Void)?
 
+    private var emailAnalysisCache: [String: CachedEmailAnalysis]
     private var pollingTask: Task<Void, Never>?
     private var toastDismissTask: Task<Void, Never>?
     private let pipeline = DigestPipeline()
@@ -132,7 +133,8 @@ final class AppViewModel: ObservableObject {
         self.settings = loadedSettings
         self.keepRunningInMenuBar = loadedSettings.keepRunningInMenuBar
         self.addedCalendarMap = store.loadAddedCalendarMap()
-        self.ignoredScheduleIDs = store.loadIgnoredScheduleIDs()
+        self.ignoredRecords = store.loadIgnoredRecords()
+        self.emailAnalysisCache = store.loadEmailAnalysisCache()
         self.llmAPIKeyInput = KeychainStore.loadSecret(account: Self.llmKeychainAccount) ?? ""
         self.digest = store.loadDigest()
         self.lastSyncDate = self.digest?.generatedAt
@@ -178,11 +180,11 @@ final class AppViewModel: ObservableObject {
     }
 
     var activeSchedules: [ScheduleItem] {
-        sortedSchedules.filter { !ignoredScheduleIDs.contains($0.id) }
+        sortedSchedules.filter { !DigestStore.isScheduleIgnored($0, records: ignoredRecords) }
     }
 
     var ignoredSchedules: [ScheduleItem] {
-        sortedSchedules.filter { ignoredScheduleIDs.contains($0.id) }
+        sortedSchedules.filter { DigestStore.isScheduleIgnored($0, records: ignoredRecords) }
     }
 
     var unaddedScheduleCount: Int {
@@ -264,7 +266,7 @@ final class AppViewModel: ObservableObject {
         }
     }
 
-    // MARK: - Polling, Sync & Reprocess
+    // MARK: - Polling, Lazy Sync & Incremental Reprocess
 
     func restartPollingTimer() {
         pollingTask?.cancel()
@@ -432,34 +434,44 @@ final class AppViewModel: ObservableObject {
 
         let dedupedEmails = deduplicateEmails(collectedEmails)
 
-        let processed = await pipeline.process(
+        let outcome = await pipeline.processIncremental(
             emails: dedupedEmails,
             settings: settings,
             existingCalendarMap: addedCalendarMap,
+            ignoredRecords: ignoredRecords,
+            analysisCache: emailAnalysisCache,
+            previousDigest: digest,
+            mode: .lazySync,
             referenceDate: referenceDate
         )
 
-        self.digest = processed
-        self.lastSyncDate = processed.generatedAt
+        self.emailAnalysisCache = outcome.updatedCache
+        self.digest = outcome.digest
+        self.lastSyncDate = outcome.digest.generatedAt
         self.engineSettingsDirty = false
-        if selectedEmailID == nil || !processed.emails.contains(where: { $0.id == selectedEmailID }) {
-            selectedEmailID = processed.emailSummaries.first?.id
+        if selectedEmailID == nil || !outcome.digest.emails.contains(where: { $0.id == selectedEmailID }) {
+            selectedEmailID = outcome.digest.emailSummaries.first?.id
         }
 
         do {
-            try DigestStore.shared.saveDigest(processed)
+            try DigestStore.shared.saveEmailAnalysisCache(outcome.updatedCache)
+            try DigestStore.shared.saveDigest(outcome.digest)
         } catch {
             errors.append("本地缓存保存失败：\(error.localizedDescription)")
         }
 
-        publishWidgetSnapshot(from: processed)
+        publishWidgetSnapshot(from: outcome.digest)
 
         if !errors.isEmpty {
             syncErrorBanner = errors.joined(separator: " ｜ ")
+        } else if outcome.skippedWork {
+            showToast("今日邮件已是最新（无新邮件，已跳过重复整理）")
         } else {
-            let activeCount = processed.scheduleItems.filter { !ignoredScheduleIDs.contains($0.id) }.count
-            showToast("已完成今日邮件同步：共 \(processed.totalEmailsToday) 封邮件，\(activeCount) 个日程节点")
-            sendUrgentNotificationIfNeeded(for: processed)
+            let activeCount = activeSchedules.count
+            showToast("新增整理 \(outcome.newlyProcessedCount) 封邮件（复用 \(outcome.reusedCachedCount) 封缓存），当前 \(activeCount) 个日程节点")
+            if outcome.newlyProcessedCount > 0 {
+                sendUrgentNotificationIfNeeded(for: outcome.digest)
+            }
         }
 
         isSyncing = false
@@ -475,30 +487,91 @@ final class AppViewModel: ObservableObject {
         isReprocessing = true
         syncErrorBanner = nil
 
-        let processed = await pipeline.process(
+        let outcome = await pipeline.processIncremental(
             emails: existingDigest.emails,
             settings: settings,
             existingCalendarMap: addedCalendarMap,
+            ignoredRecords: ignoredRecords,
+            analysisCache: emailAnalysisCache,
+            previousDigest: existingDigest,
+            mode: .lazyReprocess,
             referenceDate: Date()
         )
 
-        self.digest = processed
-        self.lastSyncDate = processed.generatedAt
+        self.emailAnalysisCache = outcome.updatedCache
+        self.digest = outcome.digest
+        self.lastSyncDate = outcome.digest.generatedAt
         self.engineSettingsDirty = false
-        if selectedEmailID == nil || !processed.emails.contains(where: { $0.id == selectedEmailID }) {
-            selectedEmailID = processed.emailSummaries.first?.id
+        if selectedEmailID == nil || !outcome.digest.emails.contains(where: { $0.id == selectedEmailID }) {
+            selectedEmailID = outcome.digest.emailSummaries.first?.id
         }
 
         do {
-            try DigestStore.shared.saveDigest(processed)
+            try DigestStore.shared.saveEmailAnalysisCache(outcome.updatedCache)
+            try DigestStore.shared.saveDigest(outcome.digest)
         } catch {
             syncErrorBanner = "保存重新整理结果失败：\(error.localizedDescription)"
         }
 
-        publishWidgetSnapshot(from: processed)
+        publishWidgetSnapshot(from: outcome.digest)
 
-        let activeCount = processed.scheduleItems.filter { !ignoredScheduleIDs.contains($0.id) }.count
-        showToast("已使用当前智能引擎重新整理：\(processed.totalEmailsToday) 封邮件，\(activeCount) 个日程节点")
+        if outcome.skippedWork {
+            showToast("当前所有邮件均已按此引擎整理完成，无需重复处理")
+        } else {
+            let activeCount = activeSchedules.count
+            showToast("已增量重新整理：新处理 \(outcome.newlyProcessedCount) 封（复用 \(outcome.reusedCachedCount) 封缓存），当前 \(activeCount) 个日程节点")
+        }
+        isReprocessing = false
+    }
+
+    func clearCacheAndRecomputeAll() async {
+        guard !isSyncing, !isReprocessing else { return }
+
+        do {
+            try DigestStore.shared.clearEmailAnalysisCache()
+        } catch {
+            syncErrorBanner = "清空缓存失败：\(error.localizedDescription)"
+            return
+        }
+        emailAnalysisCache = [:]
+
+        guard let existingDigest = digest, !existingDigest.emails.isEmpty else {
+            showToast("已清空分析缓存，正在重新同步今日邮件...")
+            await syncNow()
+            return
+        }
+
+        isReprocessing = true
+        syncErrorBanner = nil
+
+        let outcome = await pipeline.processIncremental(
+            emails: existingDigest.emails,
+            settings: settings,
+            existingCalendarMap: addedCalendarMap,
+            ignoredRecords: ignoredRecords,
+            analysisCache: [:],
+            previousDigest: existingDigest,
+            mode: .forceFullRecompute,
+            referenceDate: Date()
+        )
+
+        self.emailAnalysisCache = outcome.updatedCache
+        self.digest = outcome.digest
+        self.lastSyncDate = outcome.digest.generatedAt
+        self.engineSettingsDirty = false
+        if selectedEmailID == nil || !outcome.digest.emails.contains(where: { $0.id == selectedEmailID }) {
+            selectedEmailID = outcome.digest.emailSummaries.first?.id
+        }
+
+        do {
+            try DigestStore.shared.saveEmailAnalysisCache(outcome.updatedCache)
+            try DigestStore.shared.saveDigest(outcome.digest)
+        } catch {
+            syncErrorBanner = "保存全量重算结果失败：\(error.localizedDescription)"
+        }
+
+        publishWidgetSnapshot(from: outcome.digest)
+        showToast("已清空缓存并全量重算 \(outcome.digest.totalEmailsToday) 封邮件（已保留日历关联与隐藏日程）")
         isReprocessing = false
     }
 
@@ -506,7 +579,7 @@ final class AppViewModel: ObservableObject {
         let snapshot = WidgetSnapshot.from(
             digest: digest,
             isSampleData: false,
-            ignoredScheduleIDs: ignoredScheduleIDs
+            ignoredRecords: ignoredRecords
         )
         do {
             try SharedSnapshotStore.save(snapshot)
@@ -533,8 +606,8 @@ final class AppViewModel: ObservableObject {
 
     func ignoreSchedule(_ item: ScheduleItem) {
         do {
-            try DigestStore.shared.ignoreSchedule(id: item.id)
-            ignoredScheduleIDs.insert(item.id)
+            try DigestStore.shared.ignoreSchedule(item)
+            ignoredRecords = DigestStore.shared.loadIgnoredRecords()
             if let digest {
                 publishWidgetSnapshot(from: digest)
             }
@@ -546,8 +619,8 @@ final class AppViewModel: ObservableObject {
 
     func restoreSchedule(_ item: ScheduleItem) {
         do {
-            try DigestStore.shared.restoreIgnoredSchedule(id: item.id)
-            ignoredScheduleIDs.remove(item.id)
+            try DigestStore.shared.restoreIgnoredSchedule(item)
+            ignoredRecords = DigestStore.shared.loadIgnoredRecords()
             if let digest {
                 publishWidgetSnapshot(from: digest)
             }
@@ -560,7 +633,7 @@ final class AppViewModel: ObservableObject {
     func restoreAllIgnoredSchedules() {
         do {
             try DigestStore.shared.clearIgnoredSchedules()
-            ignoredScheduleIDs.removeAll()
+            ignoredRecords = []
             if let digest {
                 publishWidgetSnapshot(from: digest)
             }
@@ -961,7 +1034,7 @@ final class AppViewModel: ObservableObject {
     private func sendUrgentNotificationIfNeeded(for digest: DailyDigest) {
         guard settings.enableNotifications else { return }
         guard Bundle.main.bundleIdentifier != nil, Bundle.main.bundleURL.pathExtension == "app" else { return }
-        let activeCount = digest.scheduleItems.filter { !ignoredScheduleIDs.contains($0.id) }.count
+        let activeCount = digest.scheduleItems.filter { !DigestStore.isScheduleIgnored($0, records: ignoredRecords) }.count
         guard digest.urgentCount > 0 || activeCount > 0 else { return }
 
         let center = UNUserNotificationCenter.current()

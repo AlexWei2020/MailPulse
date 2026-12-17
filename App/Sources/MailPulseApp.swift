@@ -116,10 +116,8 @@ final class MailPulseAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         MainActor.assumeIsolated {
-            if !flag {
-                viewModel?.requestOpenMainWindow()
-            }
-            return true
+            viewModel?.requestOpenMainWindow()
+            return false
         }
     }
 
@@ -140,7 +138,7 @@ struct MailPulseApp: App {
     @StateObject private var viewModel = AppViewModel()
 
     var body: some Scene {
-        WindowGroup("MailPulse", id: "main") {
+        Window("MailPulse", id: "main") {
             MainContentView(viewModel: viewModel)
                 .frame(minWidth: 960, minHeight: 640)
                 .task {
