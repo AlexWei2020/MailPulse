@@ -25,7 +25,7 @@
    - **忽略日程与「已隐藏日程」文件夹**：对无需关注或误提取的日程节点点击 **「忽略」**，即可从日程列表、今日摘要、菜单栏及桌面小组件中隐藏（并排除在「全部加入日历」之外）；随时切换到 **「已隐藏日程」** 文件夹查看并点击 **「恢复显示」** 或 **「全部恢复」**。
 4. **后台常驻菜单栏 & macOS 桌面 Widget**
    - **后台常驻菜单栏开关**：在主窗口侧边栏底部、设置页面及菜单栏面板均提供 **「后台常驻菜单栏」** 快捷开关。开启时，关闭主窗口或按下 `⌘Q` 会自动隐藏 Dock 图标并在菜单栏持续保活与后台定时同步（点击菜单栏内 **「彻底退出」** 可完全终止）；关闭该开关时，关闭主窗口或 `⌘Q` 会立即退出应用。
-   - 原生 `WidgetKit` 桌面组件（`MailPulse 桌面组件`），支持 **Small / Medium / Large** 三种尺寸与 Deep Link 点击跳转（`mailpulse://summary`、`mailpulse://event/<id>`、`mailpulse://refresh`）。
+   - 原生 `WidgetKit` 桌面组件（`MailPulse 桌面组件`），支持 **Small / Medium / Large** 三种尺寸（聚焦展示充裕空间的今日 Summary 摘要与日程时间节点）与 Deep Link 点击跳转（`mailpulse://summary`、`mailpulse://event/<id>`、`mailpulse://refresh`）。
 5. **精致品牌图标与 DMG 安装包**
    - `Assets/generate_icon.py` 基于 2048×2048 2x 超采样生成圆润 macOS Squircle 图标（深靛蓝至钴蓝渐变背景 + 发光白信封 + 上升脉冲日程卡片与珊瑚橙脉冲圆点），自动产出 `AppIcon.appiconset`、`AppIcon.icns` 及 `dmg_background.png`。
 
@@ -41,7 +41,7 @@ MailPulse/
 ├── Assets/                         # 图标生成脚本、icon_preview.png、AppIcon.icns、dmg_background.png
 ├── Scripts/                        # generate_xcodeproj.py 与 build_dmg.sh 打包脚本
 ├── MailPulse.xcodeproj/            # 可复现生成的 Xcode 工程
-└── dist/                           # 构建产物（MailPulse.app 与 MailPulse-1.0.0.dmg，不入库）
+└── dist/                           # 构建产物（MailPulse.app 与 MailPulse-1.0.1.dmg，不入库）
 ```
 
 ---
@@ -79,6 +79,6 @@ chmod +x Scripts/build_dmg.sh
 
 构建完成后将在 `dist/` 目录生成：
 - `dist/MailPulse.app`（已内嵌 `Contents/PlugIns/MailPulseWidget.appex` 与 `AppIcon.icns`，并通过 `codesign --verify --deep --strict`）
-- `dist/MailPulse-1.0.0.dmg`（包含 `MailPulse.app` 与 `/Applications` 快捷安装链接）
+- `dist/MailPulse-1.0.1.dmg`（包含 `MailPulse.app` 与 `/Applications` 快捷安装链接）
 
 > **关于本地开发签名**：脚本默认采用 Ad-hoc 签名（`CODE_SIGN_IDENTITY="-"`），无需 Apple Developer 证书即可在本地运行与测试；如需公证分发，可在 Xcode 中切换为您的 Developer ID 证书并开启 Hardened Runtime。

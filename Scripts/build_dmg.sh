@@ -44,9 +44,10 @@ codesign --force --sign - --entitlements "$ROOT_DIR/App/MailPulse.entitlements" 
 codesign --verify --deep --strict --verbose=2 "$ROOT_DIR/dist/MailPulse.app"
 
 echo "==> [5/6] Staging DMG contents..."
+APP_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$ROOT_DIR/App/Info.plist")"
 DMG_STAGING="$ROOT_DIR/build/dmg_staging"
 RAW_DMG="$ROOT_DIR/build/MailPulse-temp.dmg"
-FINAL_DMG="$ROOT_DIR/dist/MailPulse-1.0.0.dmg"
+FINAL_DMG="$ROOT_DIR/dist/MailPulse-${APP_VERSION}.dmg"
 
 rm -rf "$DMG_STAGING" "$RAW_DMG" "$FINAL_DMG"
 mkdir -p "$DMG_STAGING/.background"

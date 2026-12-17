@@ -113,9 +113,11 @@ private struct SmallWidgetView: View {
                         .lineLimit(2)
                 }
             } else {
-                Text("今日暂无待办日程")
-                    .font(.system(size: 11))
+                Text(snapshot.overviewSummary)
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
+                    .lineSpacing(2)
+                    .lineLimit(4)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -129,7 +131,7 @@ private struct MediumWidgetView: View {
     let snapshot: WidgetSnapshot
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) {
                     Image(systemName: "envelope.badge.fill")
@@ -144,9 +146,10 @@ private struct MediumWidgetView: View {
                     .lineLimit(2)
 
                 Text(snapshot.overviewSummary)
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.primary.opacity(0.86))
+                    .lineSpacing(2)
+                    .lineLimit(5)
 
                 Spacer(minLength: 0)
 
@@ -186,7 +189,7 @@ private struct MediumWidgetView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .frame(width: 144, alignment: .topLeading)
         }
         .widgetURL(URL(string: "\(SharedConstants.urlScheme)://summary"))
     }
@@ -210,47 +213,32 @@ private struct LargeWidgetView: View {
                 Spacer()
                 HStack(spacing: 6) {
                     KPIBadge(label: "今日", value: "\(snapshot.totalEmailsToday)", tint: .indigo)
-                    KPIBadge(label: "紧急", value: "\(snapshot.urgentCount)", tint: .orange)
-                }
-            }
-
-            Text(snapshot.overviewSummary)
-                .font(.system(size: 11.5))
-                .foregroundStyle(.secondary)
-                .lineLimit(2)
-
-            if !snapshot.highlightEmails.isEmpty {
-                VStack(alignment: .leading, spacing: 5) {
-                    Text("重点邮件")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-
-                    ForEach(Array(snapshot.highlightEmails.prefix(2))) { email in
-                        HStack(alignment: .top, spacing: 6) {
-                            Circle()
-                                .fill(priorityColor(email.priority))
-                                .frame(width: 6, height: 6)
-                                .padding(.top, 5)
-                            VStack(alignment: .leading, spacing: 1) {
-                                HStack {
-                                    Text(email.subject)
-                                        .font(.system(size: 11.5, weight: .semibold))
-                                        .lineLimit(1)
-                                    Spacer()
-                                    Text(email.senderDisplay)
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                                Text(email.summary)
-                                    .font(.system(size: 10.5))
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                        }
+                    if snapshot.unreadCount > 0 {
+                        KPIBadge(label: "未读", value: "\(snapshot.unreadCount)", tint: .blue)
+                    }
+                    if snapshot.urgentCount > 0 {
+                        KPIBadge(label: "紧急", value: "\(snapshot.urgentCount)", tint: .orange)
                     }
                 }
             }
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(snapshot.headline)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .lineLimit(2)
+
+                Text(snapshot.overviewSummary)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.primary.opacity(0.86))
+                    .lineSpacing(3)
+                    .lineLimit(7)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.indigo.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .layoutPriority(1)
 
             Divider()
 
