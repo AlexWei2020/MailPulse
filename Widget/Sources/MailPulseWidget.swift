@@ -61,37 +61,41 @@ struct MailPulseWidgetEntryView: View {
 
 // MARK: - Small Widget
 
-private struct SmallWidgetView: View {
+struct SmallWidgetView: View {
     let snapshot: WidgetSnapshot
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 5) {
                 Image(systemName: "envelope.badge.fill")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.indigo)
                 Text("MailPulse")
                     .font(.system(size: 12, weight: .bold))
-                Spacer()
+                    .lineLimit(1)
+                Spacer(minLength: 0)
             }
 
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                VStack(alignment: .leading, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text("\(snapshot.totalEmailsToday)")
-                        .font(.system(size: 24, weight: .bold, design: .rounded))
+                        .font(.system(size: 20, weight: .bold, design: .rounded))
+                        .lineLimit(1)
                     Text("今日邮件")
                         .font(.system(size: 10))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 }
 
-                Spacer()
+                Spacer(minLength: 0)
 
                 if snapshot.urgentCount > 0 {
                     Label("\(snapshot.urgentCount) 紧急", systemImage: "exclamationmark.circle.fill")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
+                        .lineLimit(1)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2.5)
                         .background(Color.orange, in: Capsule())
                 }
             }
@@ -107,75 +111,89 @@ private struct SmallWidgetView: View {
                         Text(formatTime(next.startDate, isAllDay: next.isAllDay))
                             .font(.system(size: 11, weight: .semibold, design: .monospaced))
                             .foregroundStyle(.indigo)
+                            .lineLimit(1)
                     }
                     Text(next.title)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 11.5, weight: .medium))
                         .lineLimit(2)
+                        .truncationMode(.tail)
                 }
             } else {
                 Text(snapshot.overviewSummary)
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
-                    .lineSpacing(2)
-                    .lineLimit(4)
+                    .lineSpacing(1.5)
+                    .lineLimit(3)
+                    .truncationMode(.tail)
+                    .multilineTextAlignment(.leading)
             }
+
+            Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
         .widgetURL(URL(string: "\(SharedConstants.urlScheme)://summary"))
     }
 }
 
 // MARK: - Medium Widget
 
-private struct MediumWidgetView: View {
+struct MediumWidgetView: View {
     let snapshot: WidgetSnapshot
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
+        HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 5) {
                     Image(systemName: "envelope.badge.fill")
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(.indigo)
                     Text("MailPulse")
-                        .font(.system(size: 13, weight: .bold))
+                        .font(.system(size: 12.5, weight: .bold))
+                        .lineLimit(1)
                 }
 
                 Text(snapshot.headline)
-                    .font(.system(size: 12, weight: .semibold))
-                    .lineLimit(2)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
 
                 Text(snapshot.overviewSummary)
-                    .font(.system(size: 11))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.primary.opacity(0.86))
-                    .lineSpacing(2)
-                    .lineLimit(5)
+                    .lineSpacing(1.5)
+                    .lineLimit(4)
+                    .truncationMode(.tail)
+                    .multilineTextAlignment(.leading)
 
                 Spacer(minLength: 0)
 
-                HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     KPIBadge(label: "邮件", value: "\(snapshot.totalEmailsToday)", tint: .indigo)
                     KPIBadge(label: "未读", value: "\(snapshot.unreadCount)", tint: .blue)
                     if snapshot.urgentCount > 0 {
                         KPIBadge(label: "紧急", value: "\(snapshot.urgentCount)", tint: .orange)
                     }
                 }
+                .lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
             Divider()
 
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("近期日程")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
 
                 if snapshot.upcomingSchedules.isEmpty {
-                    Spacer()
+                    Spacer(minLength: 0)
                     Text("暂无提取的日程节点")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
-                    Spacer()
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
                 } else {
                     ForEach(Array(snapshot.upcomingSchedules.prefix(3))) { item in
                         if let url = eventURL(for: item.id) {
@@ -189,29 +207,33 @@ private struct MediumWidgetView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .frame(width: 144, alignment: .topLeading)
+            .frame(width: 142, alignment: .topLeading)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
         .widgetURL(URL(string: "\(SharedConstants.urlScheme)://summary"))
     }
 }
 
 // MARK: - Large Widget
 
-private struct LargeWidgetView: View {
+struct LargeWidgetView: View {
     let snapshot: WidgetSnapshot
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                HStack(spacing: 5) {
                     Image(systemName: "envelope.badge.fill")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(.indigo)
                     Text("MailPulse 今日简报")
-                        .font(.system(size: 14, weight: .bold))
+                        .font(.system(size: 13.5, weight: .bold))
+                        .lineLimit(1)
                 }
-                Spacer()
-                HStack(spacing: 6) {
+                Spacer(minLength: 4)
+                HStack(spacing: 5) {
                     KPIBadge(label: "今日", value: "\(snapshot.totalEmailsToday)", tint: .indigo)
                     if snapshot.unreadCount > 0 {
                         KPIBadge(label: "未读", value: "\(snapshot.unreadCount)", tint: .blue)
@@ -220,25 +242,27 @@ private struct LargeWidgetView: View {
                         KPIBadge(label: "紧急", value: "\(snapshot.urgentCount)", tint: .orange)
                     }
                 }
+                .lineLimit(1)
             }
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(snapshot.headline)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.primary)
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
 
                 Text(snapshot.overviewSummary)
-                    .font(.system(size: 11.5))
+                    .font(.system(size: 11))
                     .foregroundStyle(.primary.opacity(0.86))
-                    .lineSpacing(3)
-                    .lineLimit(7)
-                    .fixedSize(horizontal: false, vertical: true)
+                    .lineSpacing(2)
+                    .lineLimit(5)
+                    .truncationMode(.tail)
+                    .multilineTextAlignment(.leading)
             }
-            .padding(10)
+            .padding(9)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.indigo.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .layoutPriority(1)
 
             Divider()
 
@@ -246,13 +270,15 @@ private struct LargeWidgetView: View {
                 Text("日程时间节点")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
 
                 if snapshot.upcomingSchedules.isEmpty {
                     Text("今日暂无提取的日程安排")
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
                 } else {
-                    ForEach(Array(snapshot.upcomingSchedules.prefix(5))) { item in
+                    ForEach(Array(snapshot.upcomingSchedules.prefix(4))) { item in
                         if let url = eventURL(for: item.id) {
                             Link(destination: url) {
                                 ScheduleLargeRow(item: item)
@@ -267,6 +293,7 @@ private struct LargeWidgetView: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .clipped()
         .widgetURL(URL(string: "\(SharedConstants.urlScheme)://summary"))
     }
 }
@@ -285,6 +312,7 @@ private struct KPIBadge: View {
             Text(value)
                 .font(.system(size: 10, weight: .bold, design: .rounded))
         }
+        .lineLimit(1)
         .foregroundStyle(tint)
         .padding(.horizontal, 6)
         .padding(.vertical, 2.5)
@@ -296,18 +324,20 @@ private struct ScheduleCompactRow: View {
     let item: WidgetScheduleEntry
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             Circle()
                 .fill(item.isAddedToCalendar ? Color.green : priorityColor(item.priority))
                 .frame(width: 6, height: 6)
             Text(formatTime(item.startDate, isAllDay: item.isAllDay))
-                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                .font(.system(size: 10, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.secondary)
                 .frame(width: 38, alignment: .leading)
+                .lineLimit(1)
             Text(item.title)
-                .font(.system(size: 11.5, weight: .medium))
+                .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
+                .truncationMode(.tail)
             Spacer(minLength: 0)
         }
     }
@@ -317,24 +347,18 @@ private struct ScheduleLargeRow: View {
     let item: WidgetScheduleEntry
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Text(formatDateAndTime(item.startDate, isAllDay: item.isAllDay))
                 .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.indigo)
-                .frame(width: 72, alignment: .leading)
+                .frame(width: 84, alignment: .leading)
+                .lineLimit(1)
 
-            VStack(alignment: .leading, spacing: 1) {
-                Text(item.title)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                if let location = item.location, !location.isEmpty {
-                    Text(location)
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
+            Text(item.title)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
 
             Spacer(minLength: 0)
 
