@@ -53,14 +53,10 @@ public final class DigestSummarizer: Sendable {
         let unreadCount = emails.filter(\.isUnread).count
         let urgentCount = summaries.filter { $0.priority == .urgent }.count
 
-        let headline = Self.buildHeadline(
-            total: emails.count,
-            urgentCount: urgentCount,
-            scheduleCount: sortedSchedules.count
-        )
-        let overview = Self.buildOverview(
+        let (headline, overview) = Self.synthesizeHeadlineAndOverview(
+            totalEmails: emails.count,
             summaries: summaries,
-            schedules: sortedSchedules,
+            activeSchedules: sortedSchedules,
             unreadCount: unreadCount
         )
 
@@ -216,6 +212,26 @@ public final class DigestSummarizer: Sendable {
         }
 
         return coreSentence
+    }
+
+    static func synthesizeHeadlineAndOverview(
+        totalEmails: Int,
+        summaries: [EmailSummaryItem],
+        activeSchedules: [ScheduleItem],
+        unreadCount: Int
+    ) -> (headline: String, overviewSummary: String) {
+        let urgentCount = summaries.filter { $0.priority == .urgent }.count
+        let headline = buildHeadline(
+            total: totalEmails,
+            urgentCount: urgentCount,
+            scheduleCount: activeSchedules.count
+        )
+        let overview = buildOverview(
+            summaries: summaries,
+            schedules: activeSchedules,
+            unreadCount: unreadCount
+        )
+        return (headline, overview)
     }
 
     private static func buildHeadline(total: Int, urgentCount: Int, scheduleCount: Int) -> String {

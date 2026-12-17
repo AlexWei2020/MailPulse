@@ -564,4 +564,179 @@ final class MailProvidersTests: XCTestCase {
         KeychainStore.deleteSecret(account: account)
         XCTAssertNil(KeychainStore.loadSecret(account: account))
     }
+
+    // MARK: - Round 3 EmailEngineStamp, Analysis Cache, Backward-Compatible & Fuzzy IgnoredScheduleRecord
+
+    func testEmailEngineStampAndEmailAnalysisCacheRoundTripWithPruning() throws {
+        var localSettings = AppSettings.default
+        localSettings.llmConfig.model = "  gpt-4o  "
+        let localStamp = EmailEngineStamp.from(settings: localSettings)
+        XCTAssertEqual(localStamp.summaryEngine, .local)
+        XCTAssertEqual(localStamp.scheduleEngine, .local)
+        XCTAssertEqual(localStamp.classificationEngine, .local)
+        XCTAssertEqual(localStamp.llmModel, "")
+
+        var mixedSettings = localSettings
+        mixedSettings.scheduleEngine = .llm
+        let mixedStamp = EmailEngineStamp.from(settings: mixedSettings)
+        XCTAssertEqual(mixedStamp.scheduleEngine, .llm)
+        XCTAssertEqual(mixedStamp.llmModel, "gpt-4o")
+
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MailPulseR3Cache-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let store = DigestStore(directory: tempDir)
+        let now = Date(timeIntervalSince1970: floor(Date().timeIntervalSince1970))
+        let freshSummary = EmailSummaryItem(
+            id: "e-fresh",
+            subject: "项目评审",
+            senderDisplay: "张敏",
+            receivedAt: now,
+            summary: "下午3点开会",
+            priority: .important,
+            category: .meeting,
+            hasSchedule: true,
+            isUnread: true,
+            source: .appleMail
+        )
+        let freshSchedule = ScheduleItem(
+            id: "s-fresh",
+            title: "项目评审",
+            startDate: now.addingTimeInterval(3600),
+            endDate: now.addingTimeInterval(7200),
+            sourceEmailID: "e-fresh",
+            sourceEmailSubject: "项目评审",
+            sourceSender: "张敏",
+            priority: .important
+        )
+        let freshEntry = CachedEmailAnalysis(
+            emailID: "e-fresh",
+            summaryItem: freshSummary,
+            schedules: [freshSchedule],
+            stamp: mixedStamp,
+            analyzedAt: now
+        )
+        let staleEntry = CachedEmailAnalysis(
+            emailID: "e-stale",
+            summaryItem: freshSummary,
+            schedules: [],
+            stamp: localStamp,
+            analyzedAt: now.addingTimeInterval(-8 * 24 * 3600)
+        )
+
+        try store.saveEmailAnalysisCache([
+            "e-fresh": freshEntry,
+            "e-stale": staleEntry
+        ])
+
+        let loaded = store.loadEmailAnalysisCache()
+        XCTAssertEqual(loaded.count, 1)
+        XCTAssertEqual(loaded["e-fresh"], freshEntry)
+        XCTAssertNil(loaded["e-stale"])
+
+        try store.clearEmailAnalysisCache()
+        XCTAssertTrue(store.loadEmailAnalysisCache().isEmpty)
+    }
+
+    func testBackwardCompatibleIgnoredScheduleRecordAndFuzzyIgnoreMatching() throws {
+        let legacyJSON = """
+        [
+          {
+            "scheduleID": "legacy-sched-1",
+            "ignoredAt": "2026-12-16T08:00:00Z"
+          }
+        ]
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let legacyRecords = try decoder.decode([IgnoredScheduleRecord].self, from: Data(legacyJSON.utf8))
+        XCTAssertEqual(legacyRecords.count, 1)
+        XCTAssertEqual(legacyRecords[0].scheduleID, "legacy-sched-1")
+        XCTAssertNil(legacyRecords[0].sourceEmailID)
+        XCTAssertNil(legacyRecords[0].title)
+        XCTAssertNil(legacyRecords[0].startDate)
+
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("MailPulseR3Ignored-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let store = DigestStore(directory: tempDir)
+        let cal = Calendar.current
+        let baseStart = cal.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 14, minute: 0))!
+
+        let originalItem = ScheduleItem(
+            id: "sched-orig-1",
+            title: "【重要】产品季度评审会",
+            startDate: baseStart,
+            endDate: baseStart.addingTimeInterval(3600),
+            sourceEmailID: "email-100",
+            sourceEmailSubject: "产品季度评审会通知",
+            sourceSender: "李敏"
+        )
+        try store.ignoreSchedule(originalItem)
+        let records = store.loadIgnoredRecords()
+        XCTAssertEqual(records.count, 1)
+        XCTAssertEqual(records[0].sourceEmailID, "email-100")
+
+        // 1. Exact ID match
+        XCTAssertTrue(DigestStore.isScheduleIgnored(originalItem, records: records))
+
+        // 2. Rephrased title + slightly shifted time (within 2h on same day) from same email
+        let rephrasedTitleSameDay = ScheduleItem(
+            id: "sched-llm-new-id",
+            title: "产品季度评审会",
+            startDate: baseStart.addingTimeInterval(2 * 3600),
+            endDate: baseStart.addingTimeInterval(3 * 3600),
+            sourceEmailID: "email-100",
+            sourceEmailSubject: "产品季度评审会通知",
+            sourceSender: "李敏"
+        )
+        XCTAssertTrue(DigestStore.isScheduleIgnored(rephrasedTitleSameDay, records: records))
+
+        // 3. Completely different title but within 30min on same email
+        let within30MinDiffTitle = ScheduleItem(
+            id: "sched-llm-diff-title",
+            title: "Q4 汇报讨论",
+            startDate: baseStart.addingTimeInterval(20 * 60),
+            endDate: baseStart.addingTimeInterval(3600),
+            sourceEmailID: "email-100",
+            sourceEmailSubject: "产品季度评审会通知",
+            sourceSender: "李敏"
+        )
+        XCTAssertTrue(DigestStore.isScheduleIgnored(within30MinDiffTitle, records: records))
+
+        // 4. Different email should NOT match
+        let differentEmail = ScheduleItem(
+            id: "sched-other-email",
+            title: "产品季度评审会",
+            startDate: baseStart,
+            endDate: baseStart.addingTimeInterval(3600),
+            sourceEmailID: "email-200",
+            sourceEmailSubject: "产品季度评审会",
+            sourceSender: "王五"
+        )
+        XCTAssertFalse(DigestStore.isScheduleIgnored(differentEmail, records: records))
+
+        // 5. WidgetSnapshot filtering with ignoredRecords
+        let digest = DailyDigest(
+            dateKey: "2026-12-17",
+            generatedAt: baseStart,
+            headline: "今日日程",
+            overviewSummary: "摘要",
+            totalEmailsToday: 2,
+            unreadCount: 1,
+            urgentCount: 0,
+            emailSummaries: [],
+            scheduleItems: [rephrasedTitleSameDay, differentEmail],
+            emails: [],
+            usedLLM: true
+        )
+        let snapshot = WidgetSnapshot.from(digest: digest, isSampleData: false, ignoredRecords: records)
+        XCTAssertEqual(snapshot.upcomingSchedules.map(\.id), ["sched-other-email"])
+
+        // 6. Restore by ScheduleItem clears fuzzy-matched record
+        try store.restoreIgnoredSchedule(rephrasedTitleSameDay)
+        XCTAssertTrue(store.loadIgnoredRecords().isEmpty)
+    }
 }

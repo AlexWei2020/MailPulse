@@ -673,6 +673,183 @@ final class IntelligenceCalendarTests: XCTestCase {
         XCTAssertEqual(fallbackDigest.scheduleItems.first(where: { $0.id == targetItem.id })?.isAddedToCalendar, true)
     }
 
+    // MARK: - Round 3: Lazy Incremental Processing & Fuzzy Ignore
+
+    func testLazySyncSkipPartialAndLightweightMetadataRefresh() async {
+        let ref = makeReferenceDate()
+        var emails = makeSampleWorkEmails(referenceDate: ref)
+        let pipeline = DigestPipeline()
+        let settings = AppSettings.default
+
+        // Initial lazy sync (all 6 emails new)
+        let initial = await pipeline.processIncremental(
+            emails: emails,
+            settings: settings,
+            existingCalendarMap: [:],
+            ignoredRecords: [],
+            analysisCache: [:],
+            previousDigest: nil,
+            mode: .lazySync,
+            referenceDate: ref
+        )
+        XCTAssertFalse(initial.skippedWork)
+        XCTAssertEqual(initial.newlyProcessedCount, 6)
+        XCTAssertEqual(initial.reusedCachedCount, 0)
+        XCTAssertEqual(initial.updatedCache.count, 6)
+
+        // Second lazy sync with identical emails + updated isUnread & new calendar record -> skips work!
+        emails[0].isUnread = false
+        guard let firstSchedule = initial.digest.scheduleItems.first else {
+            XCTFail("Expected schedule item")
+            return
+        }
+        let calRecord = AddedCalendarRecord(eventIdentifier: "cal-lazy-1", calendarName: "工作", addedAt: ref)
+
+        let skipped = await pipeline.processIncremental(
+            emails: emails,
+            settings: settings,
+            existingCalendarMap: [firstSchedule.id: calRecord],
+            ignoredRecords: [],
+            analysisCache: initial.updatedCache,
+            previousDigest: initial.digest,
+            mode: .lazySync,
+            referenceDate: ref
+        )
+        XCTAssertTrue(skipped.skippedWork)
+        XCTAssertEqual(skipped.newlyProcessedCount, 0)
+        XCTAssertEqual(skipped.reusedCachedCount, 6)
+        XCTAssertEqual(skipped.digest.unreadCount, 2)
+        XCTAssertEqual(skipped.digest.scheduleItems.first(where: { $0.id == firstSchedule.id })?.isAddedToCalendar, true)
+
+        // Third lazy sync with 1 brand-new email -> processes ONLY the 1 new email, reuses 6 cached!
+        let newEmail = makeEmail(
+            id: "sample-email-07",
+            subject: "临时项目对齐会",
+            body: "请于明天下午4点在401会议室参加临时项目对齐会。",
+            receivedAt: ref
+        )
+        let partial = await pipeline.processIncremental(
+            emails: emails + [newEmail],
+            settings: settings,
+            existingCalendarMap: [firstSchedule.id: calRecord],
+            ignoredRecords: [],
+            analysisCache: skipped.updatedCache,
+            previousDigest: skipped.digest,
+            mode: .lazySync,
+            referenceDate: ref
+        )
+        XCTAssertFalse(partial.skippedWork)
+        XCTAssertEqual(partial.newlyProcessedCount, 1)
+        XCTAssertEqual(partial.reusedCachedCount, 6)
+        XCTAssertEqual(partial.updatedCache.count, 7)
+        XCTAssertTrue(partial.digest.scheduleItems.contains(where: { $0.sourceEmailID == "sample-email-07" }))
+        XCTAssertEqual(partial.digest.scheduleItems.first(where: { $0.id == firstSchedule.id })?.isAddedToCalendar, true)
+    }
+
+    func testLazyReprocessSelectiveAndForceRecomputeWithFuzzyIgnore() async {
+        let ref = makeReferenceDate()
+        let emails = makeSampleWorkEmails(referenceDate: ref)
+        let pipeline = DigestPipeline()
+        let localSettings = AppSettings.default
+
+        let initial = await pipeline.processIncremental(
+            emails: emails,
+            settings: localSettings,
+            existingCalendarMap: [:],
+            ignoredRecords: [],
+            analysisCache: [:],
+            previousDigest: nil,
+            mode: .lazySync,
+            referenceDate: ref
+        )
+
+        // 1. Lazy reprocess with same stamp -> skips all work
+        let noChangeReprocess = await pipeline.processIncremental(
+            emails: emails,
+            settings: localSettings,
+            existingCalendarMap: [:],
+            ignoredRecords: [],
+            analysisCache: initial.updatedCache,
+            previousDigest: initial.digest,
+            mode: .lazyReprocess,
+            referenceDate: ref
+        )
+        XCTAssertTrue(noChangeReprocess.skippedWork)
+        XCTAssertEqual(noChangeReprocess.newlyProcessedCount, 0)
+        XCTAssertEqual(noChangeReprocess.reusedCachedCount, 6)
+
+        // 2. Simulate 2 emails having an older/different stamp in cache -> selective recompute of ONLY those 2
+        var mixedCache = initial.updatedCache
+        let staleStamp = EmailEngineStamp(
+            summaryEngine: .llm,
+            scheduleEngine: .local,
+            classificationEngine: .local,
+            llmModel: "gpt-4o-mini"
+        )
+        for id in ["sample-email-01", "sample-email-02"] {
+            if var entry = mixedCache[id] {
+                entry.stamp = staleStamp
+                mixedCache[id] = entry
+            }
+        }
+
+        let selective = await pipeline.processIncremental(
+            emails: emails,
+            settings: localSettings,
+            existingCalendarMap: [:],
+            ignoredRecords: [],
+            analysisCache: mixedCache,
+            previousDigest: initial.digest,
+            mode: .lazyReprocess,
+            referenceDate: ref
+        )
+        XCTAssertFalse(selective.skippedWork)
+        XCTAssertEqual(selective.newlyProcessedCount, 2)
+        XCTAssertEqual(selective.reusedCachedCount, 4)
+        XCTAssertEqual(selective.updatedCache["sample-email-01"]?.stamp, EmailEngineStamp.from(settings: localSettings))
+
+        // 3. Force full recompute preserves calendar map AND fuzzy ignored records in headline/overview
+        guard let ignoredTarget = initial.digest.scheduleItems.first,
+              let calendarTarget = initial.digest.scheduleItems.last
+        else {
+            XCTFail("Expected schedule items")
+            return
+        }
+
+        // Fuzzy ignore record (different scheduleID, same sourceEmailID + startDate + containing title)
+        let fuzzyIgnored = IgnoredScheduleRecord(
+            scheduleID: "old-llm-id-999",
+            sourceEmailID: ignoredTarget.sourceEmailID,
+            title: ignoredTarget.title,
+            startDate: ignoredTarget.startDate,
+            ignoredAt: ref
+        )
+        let calRecord = AddedCalendarRecord(eventIdentifier: "ek-force-1", calendarName: "工作", addedAt: ref)
+
+        let forced = await pipeline.processIncremental(
+            emails: emails,
+            settings: localSettings,
+            existingCalendarMap: [calendarTarget.id: calRecord],
+            ignoredRecords: [fuzzyIgnored],
+            analysisCache: selective.updatedCache,
+            previousDigest: selective.digest,
+            mode: .forceFullRecompute,
+            referenceDate: ref
+        )
+        XCTAssertFalse(forced.skippedWork)
+        XCTAssertEqual(forced.newlyProcessedCount, 6)
+        XCTAssertEqual(forced.reusedCachedCount, 0)
+        XCTAssertEqual(forced.digest.scheduleItems.first(where: { $0.id == calendarTarget.id })?.isAddedToCalendar, true)
+
+        // Ignored target stays in scheduleItems (for the Hidden folder) AND is matched by fuzzy ignore,
+        // while headline counts only the active (non-ignored) schedules!
+        let activeCount = forced.digest.scheduleItems.filter {
+            !DigestStore.isScheduleIgnored($0, records: [fuzzyIgnored])
+        }.count
+        XCTAssertEqual(activeCount, forced.digest.scheduleItems.count - 1)
+        XCTAssertTrue(forced.digest.headline.contains("\(activeCount) 个日程节点"))
+    }
+
     // MARK: - CalendarService
 
     func testCalendarServiceStatusAndModels() {

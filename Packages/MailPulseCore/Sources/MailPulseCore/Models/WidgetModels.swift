@@ -183,8 +183,17 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         isSampleData: Bool = false,
         ignoredScheduleIDs: Set<String> = []
     ) -> WidgetSnapshot {
+        let records = ignoredScheduleIDs.map { IgnoredScheduleRecord(scheduleID: $0) }
+        return from(digest: digest, isSampleData: isSampleData, ignoredRecords: records)
+    }
+
+    public static func from(
+        digest: DailyDigest,
+        isSampleData: Bool = false,
+        ignoredRecords: [IgnoredScheduleRecord]
+    ) -> WidgetSnapshot {
         let sortedSchedules = digest.scheduleItems
-            .filter { !ignoredScheduleIDs.contains($0.id) }
+            .filter { !DigestStore.isScheduleIgnored($0, records: ignoredRecords) }
             .sorted {
                 if $0.startDate != $1.startDate {
                     return $0.startDate < $1.startDate

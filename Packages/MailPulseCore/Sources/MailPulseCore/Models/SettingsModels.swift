@@ -25,6 +25,65 @@ public enum AnalysisEngineChoice: String, Codable, Sendable, CaseIterable, Ident
     }
 }
 
+public struct EmailEngineStamp: Codable, Sendable, Equatable {
+    public var summaryEngine: AnalysisEngineChoice
+    public var scheduleEngine: AnalysisEngineChoice
+    public var classificationEngine: AnalysisEngineChoice
+    public var llmModel: String
+
+    public init(
+        summaryEngine: AnalysisEngineChoice,
+        scheduleEngine: AnalysisEngineChoice,
+        classificationEngine: AnalysisEngineChoice,
+        llmModel: String
+    ) {
+        self.summaryEngine = summaryEngine
+        self.scheduleEngine = scheduleEngine
+        self.classificationEngine = classificationEngine
+        self.llmModel = llmModel
+    }
+
+    public static func from(settings: AppSettings) -> EmailEngineStamp {
+        let model = settings.usesAnyLLMEngine
+            ? settings.llmConfig.model.trimmingCharacters(in: .whitespacesAndNewlines)
+            : ""
+        return EmailEngineStamp(
+            summaryEngine: settings.summaryEngine,
+            scheduleEngine: settings.scheduleEngine,
+            classificationEngine: settings.classificationEngine,
+            llmModel: model
+        )
+    }
+}
+
+public enum DigestProcessingMode: String, Sendable {
+    case lazySync
+    case lazyReprocess
+    case forceFullRecompute
+}
+
+public struct CachedEmailAnalysis: Codable, Sendable, Equatable {
+    public var emailID: String
+    public var summaryItem: EmailSummaryItem
+    public var schedules: [ScheduleItem]
+    public var stamp: EmailEngineStamp
+    public var analyzedAt: Date
+
+    public init(
+        emailID: String,
+        summaryItem: EmailSummaryItem,
+        schedules: [ScheduleItem],
+        stamp: EmailEngineStamp,
+        analyzedAt: Date = Date()
+    ) {
+        self.emailID = emailID
+        self.summaryItem = summaryItem
+        self.schedules = schedules
+        self.stamp = stamp
+        self.analyzedAt = analyzedAt
+    }
+}
+
 public struct IMAPAccountConfig: Identifiable, Codable, Sendable, Equatable {
     public var id: String
     public var displayName: String
